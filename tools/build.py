@@ -1,8 +1,9 @@
-"""Draws the README artwork. Run: uv run --with fonttools tools/build.py
+"""Draws the chronicle version of the README artwork: an inked map with the HUD of Cannon Castle Crusher.
 
-GitHub shows a README's SVGs as plain images: no scripts, no web fonts. So the
-lettering is turned into paths here and all motion is CSS inside the SVG.
+Run: uv run --with fonttools tools/build.py
+Lettering becomes paths and motion is CSS inside the SVG, as GitHub shows SVGs as plain images.
 """
+import base64
 import math
 import random
 from pathlib import Path
@@ -13,359 +14,543 @@ from fontTools.ttLib import TTFont
 from fontTools.varLib.instancer import instantiateVariableFont
 
 ROOT = Path(__file__).resolve().parent.parent
-FONTS = Path(__file__).resolve().parent / "fonts"
-TITLE = instantiateVariableFont(TTFont(FONTS / "GrenzeGotisch.ttf"), {"wght": 600})
-LABEL = TTFont(FONTS / "Grenze-SemiBold.ttf")
+HERE = Path(__file__).resolve().parent
+GOTH = instantiateVariableFont(TTFont(HERE / "fonts/GrenzeGotisch.ttf"), {"wght": 700})
+CAPS = TTFont(HERE / "fonts/alegreya-sc-latin-700-normal.woff")
+BOOK = TTFont(HERE / "fonts/alegreya-latin-500-normal.woff")
+
+# the palette of the game's interface (its src/theme.css), and washes for the map
+INK, SOFT = "#2b1d10", "#6a5236"
+PAPER, PAPER_HI, PAPER_LO = "#eadcb9", "#f6edd4", "#d3bc8c"
+BLOOD, BLOOD_HI, BLOOD_DEEP = "#8c1d14", "#b3301f", "#5a110b"
+GOLD, GOLD_DEEP, LAPIS = "#e2b85a", "#a8742a", "#27457f"
+LEATHER, LEATHER_DEEP, LIGHT = "#3b291a", "#21160d", "#f4e8cc"
+STONE, STONE_D = "#d5c8a6", "#a89672"
+BRICK, BRICK_D = "#b9785a", "#8a4c36"
+TILE, TILE_D = "#a65a3e", "#7b3b29"
+WOOD, WOOD_D = "#9a7146", "#694726"
+MEADOW, MOSS, FOREST, FOREST_D = "#b9b27a", "#98995f", "#75804c", "#4d5a35"
+WATER, WATER_D = "#9db0a4", "#6f8f8d"
+
+R = random.Random(1403)
+n1 = lambda v: f"{v:.1f}".rstrip("0").rstrip(".")
 
 
-def text(s, x, y, size, fill, font=LABEL, anchor="start", extra=""):
-    glyphs, cmap, hmtx = font.getGlyphSet(), font.getBestCmap(), font["hmtx"]
-    k = size / font["head"].unitsPerEm
-    names = [cmap[ord(c)] for c in s]
-    if font is TITLE:  # the default blackletter L reads as a Polish Ł
-        names = ["L.ss01" if n == "L" else n for n in names]
-    width = sum(hmtx[n][0] for n in names) * k
-    x -= {"start": 0, "middle": width / 2, "end": width}[anchor]
-    pen = SVGPathPen(glyphs, ntos=lambda v: f"{v:.1f}".rstrip("0").rstrip("."))
-    for n in names:
-        glyphs[n].draw(TransformPen(pen, (k, 0, 0, -k, x, y)))
-        x += hmtx[n][0] * k
+# ---------- lettering ----------
+def names_of(s, font):
+    cmap = font.getBestCmap()
+    out = [cmap[ord(c)] for c in s]
+    # the default blackletter L reads as a Polish Ł
+    return ["L.ss01" if font is GOTH and g == "L" else g for g in out]
+
+
+def width_of(s, size, font):
+    return sum(font["hmtx"][g][0] for g in names_of(s, font)) * size / font["head"].unitsPerEm
+
+
+def text(s, x, y, size, fill, font=BOOK, anchor="start", extra=""):
+    glyphs, k = font.getGlyphSet(), size / font["head"].unitsPerEm
+    x -= {"start": 0, "middle": .5, "end": 1}[anchor] * width_of(s, size, font)
+    pen = SVGPathPen(glyphs, ntos=n1)
+    for g in names_of(s, font):
+        glyphs[g].draw(TransformPen(pen, (k, 0, 0, -k, x, y)))
+        x += font["hmtx"][g][0] * k
     return f'<path fill="{fill}" d="{pen.getCommands()}" {extra}/>'
 
 
-def width_of(s, size, font=LABEL):
-    cmap, hmtx = font.getBestCmap(), font["hmtx"]
-    return sum(hmtx[cmap[ord(c)]][0] for c in s) * size / font["head"].unitsPerEm
+# ---------- pen and wash ----------
+def poly(pts, fill, extra=""):
+    return f'<path d="M{"L".join(f"{n1(a)} {n1(b)}" for a, b in pts)}Z" fill="{fill}" {extra}/>'
 
 
-def poly(points, fill, extra=""):
-    return f'<polygon fill="{fill}" points="{" ".join(f"{a:g},{b:g}" for a, b in points)}" {extra}/>'
+def line(pts, w=1.1, col=INK, op=1, shake=.45):
+    """A pen stroke: the hand is never quite steady."""
+    out = []
+    for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+        k = max(1, round(math.hypot(x1 - x0, y1 - y0) / 13))
+        out += [(x0 + (x1 - x0) * i / k + R.uniform(-shake, shake), y0 + (y1 - y0) * i / k + R.uniform(-shake, shake)) for i in range(k)]
+    out.append(pts[-1])
+    o = f' opacity="{op}"' if op != 1 else ""
+    return f'<path d="M{"L".join(f"{n1(a)} {n1(b)}" for a, b in out)}" fill="none" stroke="{col}" stroke-width="{w}" stroke-linecap="round" stroke-linejoin="round"{o}/>'
 
 
-def rect(x, y, w, h, fill, extra=""):
-    return f'<rect x="{x:g}" y="{y:g}" width="{w:g}" height="{h:g}" fill="{fill}" {extra}/>'
+def shape(pts, fill, w=1.2, col=INK):
+    return poly(pts, fill) + line(pts + [pts[0]], w, col)
 
 
-def path(d, fill, extra=""):
-    return f'<path d="{d}" fill="{fill}" {extra}/>'
+def hatch(pts, angle, gap, w=.7, col=INK, op=.6, skip=.06):
+    """Parallel strokes inside a polygon, as an engraver shades it."""
+    a = math.radians(angle)
+    c, s = math.cos(a), math.sin(a)
+    rot = [(x * c + y * s, -x * s + y * c) for x, y in pts]
+    d, y = [], min(p[1] for p in rot) + gap * .6
+    while y < max(p[1] for p in rot):
+        xs = sorted(x0 + (y - y0) * (x1 - x0) / (y1 - y0) for (x0, y0), (x1, y1) in zip(rot, rot[1:] + rot[:1]) if (y0 > y) != (y1 > y))
+        for u, v in zip(xs[::2], xs[1::2]):
+            if v - u > 1.5 and R.random() > skip:
+                u, v = u + R.uniform(0, (v - u) * .08), v - R.uniform(0, (v - u) * .16)
+                d.append(f"M{n1(u*c-y*s)} {n1(u*s+y*c)}L{n1(v*c-y*s)} {n1(v*s+y*c)}")
+        y += gap * R.uniform(.85, 1.15)
+    return f'<path d="{"".join(d)}" fill="none" stroke="{col}" stroke-width="{w}" stroke-linecap="round" opacity="{op}"/>'
 
 
-DAY = dict(
-    sky0="#1b5f6f", sky1="#5b9f9a", sky2="#fbe3a2", sky3="#f9b765",
-    disc="#fff4cf", halo="#ffe9a8", ink="#fffaf0", sub="#fffaf0",
-    cloud="#fff0c9", far="#7fb0a6", far_l="#a6cbb2", mid="#4f8f8c", mid_l="#74aea0", snow="#fdf3d8",
-    sea0="#f3c07a", sea1="#2f7f8a", sea2="#1d5c6b", glint="#fff0be",
-    hill0="#6f9a55", hill1="#4e7f49", hill2="#2f6040", hill3="#1b4434",
-    road="#d9b274", road_d="#b98e55",
-    wall="#d9c7a2", wall_d="#9c8a70", wall_l="#f2e4c0", stone="#b9a684",
-    brick="#c2694a", brick_d="#8a4236", brick_l="#e08c62",
-    roof="#b52f3a", roof_d="#7e1f30", wood="#7a4b2e", wood_d="#4d2e20",
-    dark="#22302f", win="#3a2f2c", glow="0.25", flag="#c5303a", flag_d="#8d1f2e",
-    iron="#3c4a4d", iron_l="#76898a", pine="#1f4f3c", pine_l="#34704c", stars=0,
-)
-NIGHT = dict(
-    sky0="#0a1c33", sky1="#143653", sky2="#2a5c73", sky3="#4a8189",
-    disc="#f4f1dc", halo="#bfe0dc", ink="#f8f0d8", sub="#dfe9dd",
-    cloud="#3d6c80", far="#2a5468", far_l="#3c6d7d", mid="#1b3f54", mid_l="#2b586a", snow="#b9d6d6",
-    sea0="#3f7883", sea1="#174259", sea2="#0e2d42", glint="#e6f3e6",
-    hill0="#2a5450", hill1="#1d4244", hill2="#133236", hill3="#0b2229",
-    road="#58736b", road_d="#3d5653",
-    wall="#6d8083", wall_d="#3c4f58", wall_l="#a5b8b4", stone="#566a70",
-    brick="#75505a", brick_d="#43313f", brick_l="#a47873",
-    roof="#8c2b3f", roof_d="#521b30", wood="#4b3a36", wood_d="#2a2326",
-    dark="#0b181f", win="#ffc861", glow="0.75", flag="#c5303a", flag_d="#7d1c2e",
-    iron="#25353e", iron_l="#69828a", pine="#0f2f33", pine_l="#1c4a4b", stars=1,
-)
+def curve(pts, n=14):
+    """Catmull-Rom through the points."""
+    p = [pts[0]] + pts + [pts[-1]]
+    out = []
+    for a, b, c, d in zip(p, p[1:], p[2:], p[3:]):
+        for i in range(n):
+            t = i / n
+            out.append(tuple(.5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t ** 3) for k in (0, 1)))
+    return out + [pts[-1]]
+
+
+def courses(x, y, w, h, op=.45, dens=.02):
+    d = "".join(f"M{n1(R.uniform(x+2, x+w-8))} {n1(R.uniform(y+4, y+h-2))}h{n1(R.uniform(3, 7))}" for _ in range(int(w * h * dens)))
+    return f'<path d="{d}" stroke="{INK}" stroke-width=".7" opacity="{op}" fill="none"/>'
+
+
+# ---------- masonry, seen a little from above, lit from the left ----------
+def merlons(x0, y0, x1, y1, n, h, fill):
+    out, step = "", 1 / (2 * n - 1)
+    for i in range(n):
+        a, b = i * 2 * step, (i * 2 + 1) * step
+        p = lambda t, e: (x0 + (x1 - x0) * t, y0 + (y1 - y0) * t - e)
+        out += shape([p(a, 0), p(a, h), p(b, h), p(b, 0)], fill, .9)
+    return out
+
+
+def slit(x, y, h=8, lit=None):
+    lit is not None and lit.append((x, y, h))
+    return f'<path d="M{n1(x-1.9)} {n1(y)}v{-h+2}q1.9 -3 3.8 0v{h-2}z" fill="{INK}"/>'
+
+
+def keep(x, y, w, d, h, c, cd, lit=None, roof=0, n=4, wins=2):
+    """Square tower: lit front, shaded side."""
+    u = d * .34
+    front, side = [(x, y), (x + w, y), (x + w, y - h), (x, y - h)], [(x + w, y), (x + w + d, y - u), (x + w + d, y - h - u), (x + w, y - h)]
+    out = shape(front, c) + shape(side, cd) + hatch(side, 72, 3.4) + courses(x, y - h, w, h)
+    if roof:
+        ax, ay = x + w * .5 + d * .5, y - h - roof
+        e = 4
+        out += shape([(x - e, y - h + 2), (x + w + 1, y - h + 3), (ax, ay)], TILE)
+        r = [(x + w + 1, y - h + 3), (x + w + d + e, y - h - u + 1), (ax, ay)]
+        out += shape(r, TILE_D) + hatch(r, 62, 3.2) + hatch([(x - e, y - h + 2), (x + w + 1, y - h + 3), (ax, ay)], 100, 6, op=.35)
+    else:
+        out += merlons(x + d, y - h - u, x + w + d, y - h - u, n, 6, cd)
+        out += poly([(x, y - h), (x + w, y - h), (x + w + d, y - h - u), (x + d, y - h - u)], "#8d7c5b")
+        out += merlons(x + w, y - h, x + w + d, y - h - u, max(2, n - 1), 7, cd) + merlons(x, y - h, x + w, y - h, n, 7, c)
+    for i in range(wins):
+        out += slit(x + w * .5, y - h + 20 + i * 24, 9, lit)
+    return out
+
+
+def drum(x, y, w, h, c, cd, lit=None, roof=0, wins=2):
+    """Round tower; (x, y) is the middle of its foot."""
+    l, e = x - w / 2, w * .14
+    arc = lambda yy, a0=180, a1=0: [(x + w / 2 * math.cos(math.radians(a)), yy + e * math.sin(math.radians(a))) for a in range(a0, a1 - 1, -20)]
+    body = [(l, y - h)] + arc(y) + [(x + w / 2, y - h)]
+    out = shape(body, c)
+    sh = [(x + w * .14, y - h), (x + w * .14, y + e * .95), (x + w * .34, y + e * .7), (x + w / 2, y), (x + w / 2, y - h)]
+    out += poly(sh, cd) + hatch(sh, 0, 3.2, op=.6) + courses(l, y - h, w * .6, h)
+    if roof:
+        L, Rr, top = (l - 5, y - h + 2), (x + w / 2 + 5, y - h + 2), (x, y - h - roof)
+        rim = [(L[0] + (Rr[0] - L[0]) * i / 8, y - h + 2 + e * 1.1 * math.sin(math.pi * i / 8)) for i in range(9)]
+        out += shape([top] + rim, TILE)
+        r = [top, (x + w * .16, y - h + 2 + e), Rr]
+        out += poly(r, TILE_D) + hatch(r, 74, 2.8) + line([top] + rim + [top], 1.2)
+        out += "".join(line([(x, y - h - roof * .9), (x - w * f, y - h + 3 + e * .8)], .6, op=.5) for f in (.36, .2, .04))
+    else:
+        out += shape([(l - 3, y - h - 8)] + [(a, b + 1) for a, b in arc(y - h)] + [(x + w / 2 + 3, y - h - 8)], c)
+        out += poly([(x + w * .18, y - h - 8), (x + w * .18, y - h + e), (x + w / 2, y - h), (x + w / 2 + 3, y - h - 8)], cd)
+        out += merlons(l - 3, y - h - 7, x + w / 2 + 3, y - h - 7, 4, 8, c)
+    for i in range(wins):
+        out += slit(x - w * .1, y - h + 20 + i * 25, 9, lit)
+    return out
+
+
+def wall(x0, y0, x1, y1, h, c, n):
+    p = [(x0, y0), (x1, y1), (x1, y1 - h), (x0, y0 - h)]
+    out = shape(p, c)
+    if y1 != y0:
+        out += hatch(p, 80, 5, op=.35)
+    return out + courses(min(x0, x1), min(y0, y1) - h + 4, abs(x1 - x0), h - 6, .4) + merlons(x0, y0 - h, x1, y1 - h, n, 6, c)
+
+
+def house(x, y, w, d, h, r, c=STONE, roof=TILE, lit=None, frame=False):
+    u = d * .3
+    front = [(x, y), (x + w, y), (x + w, y - h), (x + w / 2, y - h - r), (x, y - h)]
+    side = [(x + w, y), (x + w + d, y - u), (x + w + d, y - h - u), (x + w, y - h)]
+    top = [(x + w + 2, y - h + 2), (x + w + d + 2, y - h - u + 2), (x + w / 2 + d, y - h - r - u), (x + w / 2, y - h - r)]
+    out = shape(front, c, 1) + shape(side, STONE_D, 1) + hatch(side, 74, 3, op=.5) + shape(top, roof, 1.1)
+    a = math.degrees(math.atan2(h + r - h, -w / 2))
+    out += hatch(top, a + 180 if a < 0 else -a + 180, 3.4, op=.42)
+    if frame:
+        out += line([(x, y - h), (x + w, y - h)], 1) + line([(x + w / 2, y), (x + w / 2, y - h - r)], .9) + line([(x, y), (x + w / 2, y - h)], .8)
+    lit is not None and lit.append((x + w * .3, y - h * .3, 6))
+    return out + f'<path d="M{n1(x+w*.24)} {n1(y-h*.3)}v-5h4v5z" fill="{INK}"/>'
+
+
+# ---------- land ----------
+def oak(x, y, s):
+    k = [(x + s * 9 * (1 + .16 * math.sin(a * 5 + x)) * math.cos(a), y - s * 12 + s * 8 * (1 + .16 * math.cos(a * 4 + y)) * math.sin(a)) for a in [i * math.pi / 9 for i in range(18)]]
+    sh = [p for p in k if p[0] > x + s * 1.5]
+    return line([(x, y), (x, y - s * 5)], 1.6 * s) + shape(k, FOREST, .9) + (poly(sh, FOREST_D, 'opacity=".75"') + hatch(sh, 62, 2.4, .6) if len(sh) > 2 else "")
+
+
+def spruce(x, y, s):
+    l, r = [(x, y - 30 * s)], []
+    for i in range(1, 5):
+        l += [(x - i * 2.3 * s, y - (30 - i * 6.4) * s), (x - (i * 2.3 - 1.4) * s, y - (30 - i * 6.4) * s)]
+        r += [(x + i * 2.3 * s, y - (30 - i * 6.4) * s), (x + (i * 2.3 - 1.4) * s, y - (30 - i * 6.4) * s)]
+    half = [(x, y - 30 * s)] + r + [(x, y - 4 * s)]
+    return line([(x, y), (x, y - 5 * s)], 1.4 * s) + shape(l + [(x, y - 4 * s)] + r[::-1], FOREST, .8) + poly(half, FOREST_D) + hatch(half, 20, 2.6, .6, op=.5)
+
+
+def wood(x0, x1, y0, y1, n, kind, s=1, avoid=None):
+    pts = sorted(((R.uniform(x0, x1), R.uniform(y0, y1)) for _ in range(n)), key=lambda p: p[1])
+    return "".join(kind(x, y, s * R.uniform(.85, 1.2)) for x, y in pts if not (avoid and avoid(x, y)))
+
+
+def crag(x, y, w, h):
+    """A mountain drawn as on old maps: one lit flank, one in hatching."""
+    top = (x, y - h)
+    left = curve([(x - w, y), (x - w * .62, y - h * .34), (x - w * .36, y - h * .56), (x - w * .16, y - h * .86), top], 5)
+    right = curve([top, (x + w * .18, y - h * .74), (x + w * .42, y - h * .5), (x + w * .66, y - h * .22), (x + w, y)], 5)
+    ridge = curve([top, (x + w * .02, y - h * .7), (x - w * .1, y - h * .44), (x + w * .04, y - h * .2), (x - w * .04, y)], 5)
+    dark = ridge + right[::-1]
+    return poly(left + right, "#c9bd98") + poly(dark, "#a3967a") + hatch(dark, 58, 4.2, .8, op=.62) + line(left + right[1:], 1.4) + line(ridge[:14], .8, op=.7) + "".join(line([(x - w * f, y - h * g), (x - w * (f - .07), y - h * (g - .2))], .7, op=.45) for f, g in ((.24, .62), (.36, .46), (.5, .34)))
+
+
+def field(pts, rows, c):
+    a, b, d, e = pts
+    out = shape([a, b, d, e], c, .8, SOFT)
+    m = lambda p, q, t: (p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t)
+    return out + "".join(line([m(a, e, i / rows), m(b, d, i / rows)], .7, SOFT, .7) for i in range(1, rows))
+
+
+def soldier(x, y, s, sealed=False):
+    """A man-at-arms: kettle hat, gambeson, spear, shield."""
+    p = lambda a, b: (x + a * s, y + b * s)
+    out = f'<ellipse cx="{n1(x+3*s)}" cy="{n1(y)}" rx="{n1(9*s)}" ry="{n1(2*s)}" fill="{INK}" opacity=".3"/>'
+    out += line([p(9, 1), p(9, -48)], 1.3) + poly([p(7.6, -47), p(9, -55), p(10.4, -47)], INK)
+    out += shape([p(-4, 0), p(-3.4, -15), p(3.6, -15), p(4.6, 0), p(1.6, 0), p(0, -11), p(-1.4, 0)], "#6b5a45", .9)
+    out += shape([p(-5.4, -13), p(-5, -27), p(-2, -30), p(3, -30), p(5.6, -27), p(6, -13)], "#b59f78", 1)
+    out += hatch([p(1, -13), p(1, -29), p(5.6, -27), p(6, -13)], 88, 1.8, .6)
+    out += shape([p(-2.6, -30), p(-2.8, -35), p(2.8, -35), p(2.6, -30)], "#d9b38c", .8)
+    out += shape([p(-6.4, -34.5), p(-3, -36.5), p(-2.4, -40), p(2.4, -40), p(3, -36.5), p(6.4, -34.5)], "#9aa09a", 1)
+    sh = [p(-10, -27), p(-.5, -27), p(-.8, -18), p(-5.2, -11), p(-9.7, -18)]
+    out += shape(sh, BLOOD if sealed else "#b9a273", 1)
+    if sealed:
+        out += line([p(-7.8, -20.5), p(-5.8, -17.5), p(-2.8, -23.5)], 1.6 * s, LIGHT, shake=0)
+    return out
+
+
+def pavilion(x, y, s, c, stripe):
+    p = lambda a, b: (x + a * s, y + b * s)
+    out = f'<ellipse cx="{x+8*s:g}" cy="{y+1:g}" rx="{42*s:g}" ry="{6*s:g}" fill="{INK}" opacity=".25"/>'
+    out += line([p(-31, -24), p(-46, 2)], .7) + line([p(31, -24), p(47, 1)], .7)
+    out += shape([p(-26, 0), p(-28, -27), p(28, -27), p(26, 0), p(9, 3), p(-9, 3)], c, 1.1)
+    out += "".join(poly([p(a, 1.5), p(a * 1.07, -27), p((a + 7) * 1.07, -27), p(a + 7, 1.5)], stripe, 'opacity=".85"') for a in (-24, -10, 11))
+    out += poly([p(8, 3), p(9, -27), p(28, -27), p(26, 0)], INK, 'opacity=".16"') + hatch([p(9, 2), p(10, -27), p(28, -27), p(26, 0)], 86, 3)
+    out += poly([p(-5, 3), p(0, -24), p(6, 3)], LEATHER_DEEP)
+    roof = [p(-32, -24), p(-12, -44), p(0, -68), p(12, -44), p(32, -24)]
+    val = [p(32 - i * 8, -24 + (4 if i % 2 else 0)) for i in range(1, 8)]
+    out += shape(roof + val, c, 1.2)
+    out += poly([p(0, -68), p(-8, -46), p(-20, -22), p(-8, -21), p(-3, -46)], stripe, 'opacity=".85"') + poly([p(0, -68), p(5, -46), p(10, -21), p(21, -22), p(10, -46)], stripe, 'opacity=".85"')
+    out += hatch([p(0, -68), p(5, -44), p(12, -22), p(31, -24), p(12, -44)], 62, 3.2)
+    return out + line([p(0, -68), p(0, -82)], 1.2) + pennon(x, y - 82 * s, s, BLOOD)
+
+
+def pennon(x, y, s, c):
+    return f'<g class="wave"><path d="M{x:g} {y:g}q{8*s:g} {-3*s:g} {14*s:g} {1*s:g}t{14*s:g} {3*s:g}q{-8*s:g} 0 {-14*s:g} {3*s:g}t{-14*s:g} {1*s:g}z" fill="{c}" stroke="{INK}" stroke-width=".9"/></g>'
+
+
+def cog(x, y, s):
+    """A Hanseatic cog."""
+    p = lambda a, b: (x + a * s, y + b * s)
+    out = line([p(0, 0), p(0, -112)], 2.6 * s)
+    sail = curve([p(-38, -98), p(0, -102), p(40, -98)], 6) + curve([p(40, -98), p(48, -66), p(38, -32)], 6) + curve([p(38, -32), p(0, -26), p(-38, -32)], 6) + curve([p(-38, -32), p(-30, -66), p(-38, -98)], 6)
+    out += shape(sail, "#efe3c4", 1.3)
+    sh = curve([p(20, -100), p(40, -98), p(48, -66), p(38, -32), p(20, -29), p(28, -66), p(20, -100)], 6)
+    out += poly(sh, "#bfa97c", 'opacity=".7"') + hatch(sh, 84, 4)
+    c = p(1, -65)
+    for i in range(8):
+        a, r = i * math.pi / 4, (25 if i % 2 == 0 else 14) * s
+        q = lambda b, rr: (c[0] + rr * math.sin(b), c[1] - rr * math.cos(b))
+        out += poly([c, q(a - .38, r * .34), q(a, r)], BLOOD) + poly([c, q(a + .38, r * .34), q(a, r)], BLOOD_DEEP)
+    out += line([p(-42, -99), p(43, -99)], 2.2 * s)
+    out += "".join(line([p(0, -108), p(a, -14)], .8, op=.8) for a in (-54, -46, 50, 58))
+    hull = curve([p(-66, -26), p(-60, -6), p(-46, 12)], 6) + curve([p(-46, 12), p(0, 18), p(44, 12)], 6) + curve([p(44, 12), p(62, -8), p(74, -34)], 6) + curve([p(74, -34), p(40, -16), p(0, -12), p(-40, -16), p(-66, -26)], 6)
+    out += shape(hull, WOOD, 1.5)
+    out += hatch([p(6, 16), p(10, -11), p(40, -16), p(72, -32), p(60, -8), p(44, 12)], 60, 3.4)
+    out += "".join(line(curve([p(-62 + i * 5, -16 + i * 9), p(0, -4 + i * 7), p(66 - i * 7, -20 + i * 10)], 8), .9, op=.75) for i in range(3))
+    for a, b, w in ((-68, -26, 34), (42, -24, 32)):
+        out += shape([p(a, b), p(a - 2, b - 15), p(a + w + 2, b - 15), p(a + w, b + 6)], WOOD_D, 1.1) + merlons(*p(a - 2, b - 15), *p(a + w + 2, b - 15), 4, 5 * s, WOOD)
+    out += line([p(0, -112), p(0, -120)], 1.2) + pennon(*p(0, -120), s, BLOOD)
+    return out
+
+
+GUN = math.radians(-38)
+
+
+def muzzle(x, y):
+    return x - 4 + 72 * math.cos(GUN), y - 38 + 72 * math.sin(GUN)
+
+
+def bombard(x, y):
+    """A siege bombard on its timber bed, behind a mantlet."""
+    out = f'<ellipse cx="{x+10}" cy="{y+5}" rx="78" ry="9" fill="{INK}" opacity=".28"/>'
+    bed = [(x - 62, y + 4), (x + 48, y - 4), (x + 58, y - 14), (x + 50, y - 22), (x - 52, y - 10), (x - 68, y - 4)]
+    out += shape(bed, WOOD, 1.3) + hatch(bed, -5, 4.5, op=.5)
+    out += shape([(x + 24, y - 4), (x + 27, y - 54), (x + 36, y - 54), (x + 40, y - 5)], WOOD_D, 1.2) + shape([(x - 52, y), (x - 50, y - 18), (x - 42, y - 18), (x - 38, y - 1)], WOOD_D, 1.2)
+    a = GUN
+    q = lambda u, v: (x - 4 + u * math.cos(a) - v * math.sin(a), y - 38 + u * math.sin(a) + v * math.cos(a))
+    out += shape([q(-58, -9), q(-22, -9), q(-20, -15), q(64, -17), q(64, 15), q(-20, 13), q(-22, 8), q(-58, 8)], "#7b7a70", 1.5)
+    low = [q(-58, 1), q(-20, 1), q(64, 1), q(64, 15), q(-20, 13), q(-22, 8), q(-58, 8)]
+    out += poly(low, "#4e4c45") + hatch(low, -38, 2.6, op=.7)
+    for u in (-46, -32, -12, 6, 24, 42, 58):
+        t = 10 if u < -20 else 17
+        out += shape([q(u, -t), q(u + 5, -t), q(u + 5, t - 2), q(u, t - 2)], "#8d8a7c", .9)
+    out += shape([q(64, -17), q(68, -9), q(69, 0), q(67, 9), q(64, 15), q(61, 8), q(60, 0), q(61, -9)], LEATHER_DEEP, 1.2)
+    for i, (bx, by) in enumerate([(-98, 6), (-84, 8), (-112, 9), (-91, -4), (-105, -3), (-98, -13)]):
+        k = [(x + 185 + bx + 7.4 * math.cos(t * .52), y + by - 3 + 7.4 * math.sin(t * .52)) for t in range(12)]
+        out += shape(k, STONE, 1) + hatch([p for p in k if p[0] > x + 186 + bx], 50, 2.2)
+    return out
+
+
+# ---------- interface ----------
+def lozenge(x, y, r=6):
+    d = lambda k: f"M{n1(x)} {n1(y-k)}L{n1(x+k)} {n1(y)} {n1(x)} {n1(y+k)} {n1(x-k)} {n1(y)}Z"
+    return f'<path d="{d(r)}" fill="{BLOOD}" stroke="{BLOOD_DEEP}" stroke-width=".8"/><path d="{d(r*.45)}" fill="{GOLD}"/>'
+
+
+def card(x, y, w, h, corners=True):
+    out = f'<rect x="{x-1}" y="{y+3}" width="{w+2}" height="{h+3}" rx="6" fill="{LEATHER_DEEP}" opacity=".5"/>'
+    out += f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="4" fill="url(#card)" stroke="#4a3018" stroke-width="2.4"/><rect x="{x}" y="{y}" width="{w}" height="{h}" rx="4" fill="url(#grain)"/>'
+    out += f'<rect x="{x+6}" y="{y+6}" width="{w-12}" height="{h-12}" fill="none" stroke="{SOFT}" stroke-width="1.1" opacity=".8"/>'
+    if corners:
+        out += "".join(lozenge(a, b, 5) for a in (x + 6, x + w - 6) for b in (y + 6, y + h - 6))
+    return out
+
+
+def banner(cx, y, label, name, size=27):
+    """The game's place name: a red rubric over a gothic title on a swallow-tailed slip."""
+    w = max(width_of(name, size, GOTH), width_of(label, 16, CAPS)) / 2 + 24
+    h = 54
+    pts = [(cx - w - 9, y), (cx + w + 9, y), (cx + w, y + h / 2), (cx + w + 9, y + h), (cx - w - 9, y + h), (cx - w, y + h / 2)]
+    out = poly([(a, b + 4) for a, b in pts], LEATHER_DEEP, 'opacity=".5"')
+    out += poly(pts, "url(#card)", f'stroke="#4a3018" stroke-width="1.8"') + poly(pts, "url(#grain)")
+    return out + text(label, cx, y + 19, 16, BLOOD, CAPS, "middle") + text(name, cx, y + 43, size, INK, GOTH, "middle")
+
+
+def rule(x0, x1, y, col=SOFT):
+    m = (x0 + x1) / 2
+    return f'<path d="M{x0} {y}H{m-18}q6 -5 12 0M{x1} {y}H{m+18}q-6 5 -12 0" fill="none" stroke="{col}" stroke-width="1.3"/><circle cx="{x0}" cy="{y}" r="1.9" fill="{col}"/><circle cx="{x1}" cy="{y}" r="1.9" fill="{col}"/>' + lozenge(m, y, 5.5)
+
+
+def arms(x, y, w, h):
+    """Four quarters, one for each project."""
+    d = f"M{x} {y}H{x+w}V{y+h*.5}Q{x+w*.98} {y+h*.82} {x+w/2} {y+h}Q{x+w*.02} {y+h*.82} {x} {y+h*.5}Z"
+    mx, my = x + w / 2, y + h * .46
+    out = f'<path d="{d}" transform="translate(2 4)" fill="{LEATHER_DEEP}" opacity=".45"/><clipPath id="arms"><path d="{d}"/></clipPath><g clip-path="url(#arms)">'
+    out += "".join(f'<rect x="{a}" y="{b}" width="{w/2}" height="{h*.56}" fill="{c}"/>' for a, b, c in ((x, y, BLOOD), (mx, y, GOLD), (x, my, GOLD), (mx, my, LAPIS)))
+    # castle
+    cx, cy = x + w * .25, y + h * .37
+    out += f'<path d="M{cx-17} {cy}V{cy-24}h5v5h4v-5h5v11h6v-11h5v5h4v-5h5V{cy}H{cx+5}v-7a5 5 0 0 0-10 0V{cy}Z" fill="{LIGHT}" stroke="{BLOOD_DEEP}" stroke-width=".9"/>'
+    # sealed letter
+    cx, cy = x + w * .75, y + h * .25
+    out += f'<rect x="{cx-17}" y="{cy-11}" width="34" height="23" fill="{LIGHT}" stroke="{INK}" stroke-width="1.4"/><path d="M{cx-17} {cy-11}L{cx} {cy+3}L{cx+17} {cy-11}" fill="none" stroke="{INK}" stroke-width="1.4"/><circle cx="{cx}" cy="{cy+3}" r="5" fill="{BLOOD}"/>'
+    # flame
+    cx, cy = x + w * .29, y + h * .74
+    out += f'<path d="M{cx-9} {cy+4}Q{cx-15} {cy-9} {cx-4} {cy-17}Q{cx-3} {cy-10} {cx} {cy-11}Q{cx-1} {cy-23} {cx+6} {cy-28}Q{cx+5} {cy-17} {cx+10} {cy-11}Q{cx+15} {cy-2} {cx+9} {cy+4}Q{cx} {cy+9} {cx-9} {cy+4}Z" fill="{BLOOD}" stroke="{BLOOD_DEEP}" stroke-width=".9"/><path d="M{cx-4} {cy+3}Q{cx-6} {cy-5} {cx+1} {cy-11}Q{cx+7} {cy-4} {cx+4} {cy+3}Q{cx} {cy+5} {cx-4} {cy+3}Z" fill="{GOLD}"/>'
+    # ship
+    cx, cy = x + w * .72, y + h * .72
+    out += f'<path d="M{cx-15} {cy-2}Q{cx} {cy+3} {cx+16} {cy-4}Q{cx+12} {cy+9} {cx+7} {cy+9}H{cx-8}Q{cx-13} {cy+7} {cx-15} {cy-2}Z" fill="{LIGHT}"/><path d="M{cx-1} {cy-1}V{cy-27}" stroke="{LIGHT}" stroke-width="2"/><path d="M{cx-11} {cy-24}H{cx+10}Q{cx+14} {cy-15} {cx+10} {cy-6}H{cx-11}Q{cx-7} {cy-15} {cx-11} {cy-24}Z" fill="{LIGHT}"/>'
+    out += f'<path d="M{mx} {y}V{y+h}M{x} {my}H{x+w}" stroke="{INK}" stroke-width="1.6"/><path d="M{mx} {y}H{x+w}V{y+h}H{mx}Z" fill="{INK}" opacity=".1"/></g>'
+    return out + f'<path d="{d}" fill="none" stroke="{INK}" stroke-width="4"/><path d="{d}" fill="none" stroke="{GOLD}" stroke-width="1.6"/>'
+
+
+def defs():
+    uri = lambda f: "data:image/webp;base64," + base64.b64encode((HERE / "paper" / f).read_bytes()).decode()
+    return (f'<pattern id="grain" width="200" height="200" patternUnits="userSpaceOnUse"><image href="{uri("grain.webp")}" width="200" height="200"/></pattern>'
+            f'<pattern id="mottle" width="400" height="400" patternUnits="userSpaceOnUse"><image href="{uri("mottle.webp")}" width="400" height="400"/></pattern>'
+            f'<linearGradient id="land" gradientUnits="userSpaceOnUse" x1="0" y1="170" x2="0" y2="290"><stop stop-color="{MEADOW}" stop-opacity="0"/><stop offset="1" stop-color="{MEADOW}" stop-opacity=".66"/></linearGradient>'
+            f'<linearGradient id="card" x2="0" y2="1"><stop stop-color="#fbf4df"/><stop offset=".5" stop-color="#f0e4c5"/><stop offset="1" stop-color="#dcc79a"/></linearGradient>'
+            f'<linearGradient id="hide" x2="0" y2="1"><stop stop-color="#4e3824"/><stop offset=".55" stop-color="#36251a"/><stop offset="1" stop-color="#261a10"/></linearGradient>'
+            '<radialGradient id="burn" cx=".5" cy=".5" r=".72"><stop offset=".62" stop-color="#6e4619" stop-opacity="0"/><stop offset="1" stop-color="#6e4619" stop-opacity=".5"/></radialGradient>'
+            '<radialGradient id="fire"><stop stop-color="#ffb950" stop-opacity=".95"/><stop offset=".45" stop-color="#f08a35" stop-opacity=".35"/><stop offset="1" stop-color="#f08a35" stop-opacity="0"/></radialGradient>')
+
+
+def binding(W, H):
+    """Leather round the sheet, with a gold seam."""
+    return (f'<path d="M0 0H{W}V{H}H0ZM15 15V{H-15}H{W-15}V15Z" fill="url(#hide)" fill-rule="evenodd"/><path d="M0 0H{W}V{H}H0ZM15 15V{H-15}H{W-15}V15Z" fill="url(#grain)" fill-rule="evenodd"/>'
+            f'<rect x="7.5" y="7.5" width="{W-15}" height="{H-15}" fill="none" stroke="{GOLD_DEEP}" stroke-width="1.5" stroke-dasharray="7 5"/><rect x="15" y="15" width="{W-30}" height="{H-30}" fill="none" stroke="{LEATHER_DEEP}" stroke-width="2"/>')
+
 
 CSS = """
-.a{transform-box:fill-box;transform-origin:50% 100%}
-.flame{animation:flame 1.1s ease-in-out infinite alternate}
-.flame.b{animation-duration:.7s}
-.glow{animation:glow 1.6s ease-in-out infinite alternate}
-.ship{animation:ship 7s ease-in-out infinite alternate}
-.sail{animation:drift 60s linear infinite alternate}
-.glint{animation:glint 4s ease-in-out infinite alternate}
-.tw{animation:glint 3s ease-in-out infinite alternate}
-.rx{animation:rx 14s linear infinite}.ry{animation:ry 14s ease-in-out infinite}
-.wing{transform-box:fill-box;transform-origin:50% 100%;animation:wing .45s ease-in-out infinite alternate}
-.bx{animation:bx 7s linear infinite}.by{animation:by 7s linear infinite}
-.puff{transform-box:fill-box;transform-origin:0% 60%;animation:puff 7s ease-out infinite}
-.hit{transform-box:fill-box;transform-origin:50% 60%;animation:hit 7s ease-out infinite}
-.gun{transform-box:fill-box;transform-origin:20% 80%;animation:gun 7s ease-out infinite}
-.wave{animation:wave 2.6s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:0 50%}
-.k{animation:k 1.2s ease-in-out infinite alternate}
-@keyframes flame{from{transform:scale(1,.92) skewX(-3deg)}to{transform:scale(.94,1.1) skewX(4deg)}}
-@keyframes glow{from{opacity:.75}to{opacity:1}}
-@keyframes ship{from{transform:rotate(-1.6deg) translateY(1px)}to{transform:rotate(1.8deg) translateY(-3px)}}
-@keyframes drift{from{transform:translateX(-14px)}to{transform:translateX(46px)}}
-@keyframes glint{from{opacity:.35}to{opacity:1}}
-@keyframes rx{from{transform:translateX(-330px)}45%,92%{transform:translateX(0)}to{transform:translateX(0)}}
-@keyframes ry{0%{transform:translateY(-60px);opacity:0}6%{opacity:1}22%{transform:translateY(-22px)}34%{transform:translateY(-34px)}45%,88%{transform:none;opacity:1}94%,to{transform:none;opacity:0}}
-@keyframes wing{from{transform:scaleY(1)}to{transform:scaleY(-.5)}}
-@keyframes bx{0%,8%{transform:translateX(0)}30%,to{transform:translateX(170px)}}
-@keyframes by{0%,7.9%{transform:none;opacity:0;animation-timing-function:step-end}8%{transform:none;opacity:1;animation-timing-function:cubic-bezier(.2,.6,.5,1)}20%{transform:translateY(-190px);opacity:1;animation-timing-function:cubic-bezier(.5,0,.8,.4)}30%{transform:translateY(-122px);opacity:1}30.5%,to{transform:translateY(-122px);opacity:0}}
-@keyframes puff{0%,7.5%{transform:scale(.2);opacity:0}9%{transform:scale(.8);opacity:.95}26%{transform:scale(1.7) translate(4px,-10px);opacity:0}to{opacity:0}}
-@keyframes hit{0%,29.5%{transform:scale(.3);opacity:0}31%{transform:scale(.9);opacity:1}48%{transform:scale(1.6) translateY(-8px);opacity:0}to{opacity:0}}
-@keyframes gun{0%,7.5%{transform:none}9%{transform:translate(-9px,4px)}18%,to{transform:none}}
-@keyframes wave{from{transform:skewY(-5deg)}to{transform:skewY(6deg) scaleX(.93)}}
-@keyframes k{from{transform:none}to{transform:translateY(-2.5px)}}
-@media(prefers-reduced-motion:reduce){*{animation:none!important}.ball,.puff,.hit{opacity:0}}
+.wave{transform-box:fill-box;transform-origin:0 50%;animation:wave 2.8s ease-in-out infinite alternate}
+.ship{animation:ship 6s ease-in-out infinite alternate}
+.rip{animation:rip 5s ease-in-out infinite alternate}
+.fl{transform-box:fill-box;transform-origin:50% 100%;animation:fl .9s ease-in-out infinite alternate}
+.gl{animation:gl 1.7s ease-in-out infinite alternate}
+.sm{transform-box:fill-box;transform-origin:50% 100%;animation:sm 7s ease-out infinite}
+.bx{animation:bx 9s linear infinite}.by{animation:by 9s infinite}
+.pf{transform-box:fill-box;transform-origin:0 80%;animation:pf 9s ease-out infinite}
+.hit{transform-box:fill-box;transform-origin:50% 70%;animation:hit 9s ease-out infinite}
+.bird{animation:bird 16s linear infinite}
+@keyframes wave{from{transform:skewY(-4deg)}to{transform:skewY(5deg) scaleX(.92)}}
+@keyframes ship{from{transform:rotate(-.9deg)}to{transform:rotate(1.1deg) translateY(-2px)}}
+@keyframes rip{from{transform:translateX(-4px)}to{transform:translateX(5px)}}
+@keyframes fl{from{transform:scale(1,.93)}to{transform:scale(.93,1.08) skewX(3deg)}}
+@keyframes gl{from{opacity:.72}to{opacity:1}}
+@keyframes sm{0%{transform:scale(.5);opacity:0}20%{opacity:.5}to{transform:translate(12px,-34px) scale(1.5);opacity:0}}
+@keyframes bird{from{transform:translate(-120px,30px)}to{transform:translate(90px,-26px)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}.ball,.pf,.hit{opacity:0}}
 """
 
 
-def ribbon(cx, y, s, p, size=23):
-    w = width_of(s, size) / 2 + 16
-    h = 34
-    out = poly([(cx - w - 16, y + 6), (cx - w + 8, y + 6), (cx - w + 8, y + h + 6), (cx - w - 16, y + h + 6), (cx - w - 6, y + h / 2 + 6)], p["flag_d"])
-    out += poly([(cx + w + 16, y + 6), (cx + w - 8, y + 6), (cx + w - 8, y + h + 6), (cx + w + 16, y + h + 6), (cx + w + 6, y + h / 2 + 6)], p["flag_d"])
-    out += rect(cx - w, y, 2 * w, h, p["flag"])
-    out += rect(cx - w, y, 2 * w, 2.5, "#e8685f") + rect(cx - w, y + h - 2.5, 2 * w, 2.5, p["flag_d"])
-    return out + text(s, cx, y + 24.5, size, "#fff6de", anchor="middle")
-
-
-def battlements(x, y, w, n, p, fill, size=9):
-    step = w / (2 * n - 1)
-    return "".join(rect(x + i * 2 * step, y - size, step, size + 1, fill) for i in range(n))
-
-
-def tower(x, y, w, h, p, c="wall", roof=None, windows=()):
-    """Round tower: (x, y) is the middle of its base. Light falls from the left."""
-    l, t = x - w / 2, y - h
-    out = rect(l, t, w, h, p[c])
-    out += rect(l + w * 0.62, t, w * 0.38, h, p[c + "_d"])
-    out += rect(l, t, w * 0.13, h, p[c + "_l"])
-    top = w * 0.12
-    out += rect(l - top, t - 12, w + 2 * top, 14, p[c]) + rect(l + w * 0.62, t - 12, w * 0.38 + top, 14, p[c + "_d"])
-    if roof:
-        out += path(f"M{l-top-5:g} {t-11:g}Q{x-w*.2:g} {t-roof*.45:g} {x:g} {t-roof:g}Q{x+w*.2:g} {t-roof*.45:g} {l+w+top+5:g} {t-11:g}Z", p["roof"])
-        out += path(f"M{x+2:g} {t-11:g}Q{x+w*.12:g} {t-roof*.45:g} {x:g} {t-roof:g}Q{x+w*.2:g} {t-roof*.45:g} {l+w+top+5:g} {t-11:g}Z", p["roof_d"])
-    else:
-        out += battlements(l - top, t - 12, w + 2 * top, 4, p, p[c])
-    for wx, wy in windows:
-        out += path(f"M{x+wx-4:g} {t+wy+13:g}v-9a4 5 0 0 1 8 0v9z", p["win"])
-    return out
-
-
-def flag(x, y, p, c="#e9b44c", s=1):
-    return (rect(x - 1, y - 30 * s, 2, 30 * s, p["dark"])
-            + path(f"M{x+1:g} {y-30*s:g}q{8*s:g} -4 {14*s:g} 0t{12*s:g} 0l{-7*s:g} {6*s:g} {7*s:g} {7*s:g}q{-6*s:g} 4 {-12*s:g} 0t{-14*s:g} 0z", c, 'class="wave"'))
-
-
-def pine(x, y, s, p):
-    out = rect(x - 2 * s, y - 6 * s, 4 * s, 7 * s, p["wood_d"])
-    for i, (w, b, h) in enumerate([(17, 4, 26), (13, 19, 24), (9, 34, 22)]):
-        out += poly([(x - w * s, y - b * s), (x, y - (b + h) * s), (x + w * s, y - b * s)], p["pine"])
-        out += poly([(x - w * s, y - b * s), (x, y - (b + h) * s), (x - w * 0.25 * s, y - b * s)], p["pine_l"])
-    return out
-
-
-def knight(x, y, s, p, shield, i=0, body="#8fa3a6", side="#5a6c72"):
-    g = f'<g transform="translate({x:g} {y:g}) scale({s:g})"><g class="k" style="animation-delay:-{i*.37:.2f}s">'
-    g += '<ellipse cx="2" cy="1" rx="13" ry="3.5" fill="#000" opacity=".25"/>'
-    g += rect(-6, -13, 5, 13, side) + rect(1, -13, 5, 13, side)
-    g += path("M-9 -12V-28Q0 -34 9 -28V-12Z", body) + path("M2 -12V-31Q7 -30 9 -28V-12Z", side)
-    g += path("M-7 -33V-41Q0 -49 7 -41V-33Z", body) + path("M1 -33V-45.5Q6 -44 7 -41V-33Z", side) + rect(-7, -39, 14, 2.6, p["dark"])
-    g += path("M0 -45Q-2 -55 -12 -53Q-6 -50 -3 -44Z", shield)
-    g += rect(11, -50, 2, 50, p["wood_d"]) + poly([(9, -49), (12, -59), (15, -49)], "#e8ece4")
-    g += path("M-16 -27H-2V-17Q-3 -9 -9 -6Q-15 -9 -16 -17Z", shield, 'stroke="#fff0cf" stroke-width="1.5"')
-    g += '<path d="M-12.5 -17l3 3.5 5-7" fill="none" stroke="#fff6de" stroke-width="2.2"/>'
-    return g + "</g></g>"
-
-
-def ridge(points, base, light, snow, p, cap):
-    """Mountain range: peaks (x, y, half width); lit on the left."""
-    out = ""
-    for x, y, w in points:
-        b = 400
-        k = (b - y)
-        out += poly([(x - w, b), (x - w * .45, y + k * .5), (x - w * .3, y + k * .38), (x, y), (x + w * .28, y + k * .3), (x + w * .5, y + k * .42), (x + w, b)], base)
-        out += poly([(x - w, b), (x - w * .45, y + k * .5), (x - w * .3, y + k * .38), (x, y), (x - w * .04, y + k * .3), (x - w * .16, y + k * .5), (x - w * .1, b)], light)
-        if cap:
-            out += poly([(x - w * .17, y + k * .22), (x, y), (x + w * .16, y + k * .17), (x + w * .07, y + k * .15), (x + w * .02, y + k * .25), (x - w * .06, y + k * .16)], snow)
-    return out
-
-
-def castle(x, y, p):
-    """The brick castle under fire: its middle wall has a breach."""
-    b, d, l = p["brick"], p["brick_d"], p["brick_l"]
-    out = tower(x + 34, y - 6, 34, 134, p, "brick", 46, [(0, 26)]) + flag(x + 34, y - 182, p)
-    out += rect(x - 74, y - 78, 150, 80, b) + battlements(x - 74, y - 78, 150, 9, p, b)
-    out += rect(x - 74, y - 78, 150, 4, l)
-    rnd = random.Random(4)
-    for r in range(7):
-        for c in range(9):
-            if rnd.random() < .42:
-                out += rect(x - 70 + c * 16 + (r % 2) * 7, y - 70 + r * 10, 12, 6, rnd.choice([d, l]), 'opacity=".55"')
-    out += path(f"M{x-44:g} {y+2:g}L{x-50:g} {y-30:g} {x-38:g} {y-44:g} {x-42:g} {y-66:g} {x-26:g} {y-90:g}H{x+2:g}L{x+4:g} {y-62:g} {x-6:g} {y-46:g} {x+6:g} {y-24:g} {x:g} {y+2:g}Z", p["dark"])
-    out += path(f"M{x-44:g} {y+2:g}L{x-50:g} {y-30:g} {x-38:g} {y-44:g} {x-42:g} {y-66:g} {x-26:g} {y-90:g}l5 0L{x-36:g} {y-64:g} {x-31:g} {y-42:g} {x-43:g} {y-28:g} {x-36:g} {y+2:g}Z", d)
-    out += tower(x - 78, y + 4, 42, 104, p, "brick", None, [(0, 24), (0, 56)])
-    out += tower(x + 82, y + 4, 46, 118, p, "brick", None, [(-3, 26), (-3, 62)])
-    # the king on the right tower
-    kx, ky = x + 80, y - 126
-    out += path(f"M{kx-8:g} {ky:g}l3 -17h10l3 17z", "#b3202f") + f'<circle cx="{kx:g}" cy="{ky-21:g}" r="5.5" fill="#f0c39a"/>'
-    out += path(f"M{kx-6:g} {ky-24:g}v-8l3 4 3-5 3 5 3-4v8z", "#f2c14e")
-    for i in range(26):
-        rx, s = x - 22 + rnd.gauss(0, 30), rnd.uniform(5, 12)
-        ry = y + 6 - max(0, 18 - abs(rx - x + 22) * .5) * rnd.random()
-        out += rect(rx, ry - s * .6, s, s * .62, rnd.choice([b, d, l]), f'transform="rotate({rnd.uniform(-35,35):.0f} {rx:.0f} {ry:.0f})"')
-    return out
-
-
-def cannon(x, y, p):
-    out = f'<ellipse cx="{x+6}" cy="{y+4}" rx="58" ry="9" fill="#000" opacity=".28"/>'
-    out += path(f"M{x-52} {y}L{x+4} {y-32}l12 10L{x-38} {y+4}z", p["wood"]) + path(f"M{x-38} {y+4}L{x+16} {y-22}v6L{x-34} {y+7}z", p["wood_d"])
-    gun = f'<g transform="translate({x+4} {y-30}) rotate(-38)">'
-    gun += path("M-34 -13Q-42 0 -34 13L48 10V-10Z", p["iron"]) + path("M-34 -13L48 -10V-4L-37 -5Z", p["iron_l"])
-    gun += rect(-20, -14, 7, 28, p["iron"]) + rect(14, -12.5, 6, 25, p["iron"]) + rect(44, -13, 9, 26, p["iron"]) + rect(44, -13, 9, 6, p["iron_l"]) + '<circle cx="-41" cy="0" r="5" fill="' + p["iron"] + '"/></g>'
-    out += f'<g class="gun">{gun}</g>'
-    cx, cy = x + 8, y - 18
-    out += f'<circle cx="{cx}" cy="{cy}" r="21" fill="none" stroke="{p["wood_d"]}" stroke-width="6"/><circle cx="{cx}" cy="{cy}" r="21" fill="none" stroke="{p["wood"]}" stroke-width="2.5"/>'
-    for a in range(0, 180, 30):
-        dx, dy = 19 * math.cos(math.radians(a)), 19 * math.sin(math.radians(a))
-        out += f'<path d="M{cx-dx:.1f} {cy-dy:.1f}L{cx+dx:.1f} {cy+dy:.1f}" stroke="{p["wood"]}" stroke-width="3.4"/>'
-    out += f'<circle cx="{cx}" cy="{cy}" r="5" fill="{p["iron_l"]}"/>'
-    for i, (a, b) in enumerate([(-86, 2), (-72, 2), (-79, -10)]):
-        out += f'<circle cx="{x+a}" cy="{y+b}" r="8" fill="{p["iron"]}"/><circle cx="{x+a-2.5}" cy="{y+b-3}" r="2.4" fill="{p["iron_l"]}"/>'
-    return out
-
-
-def smoke(x, y, cls, s=1):
-    c = [(0, 0, 13), (13, -8, 15), (28, -3, 13), (17, 6, 12), (34, -14, 9)]
-    return f'<g class="{cls}">' + "".join(f'<circle cx="{x+a*s:g}" cy="{y+b*s:g}" r="{r*s:g}" fill="#f6ead2"/>' for a, b, r in c) + "</g>"
-
-
-def tent(x, y, s, p, c, d):
-    out = f'<g transform="translate({x} {y}) scale({s})">'
-    out += '<ellipse cx="6" cy="1" rx="62" ry="8" fill="#000" opacity=".22"/>'
-    out += path("M-54 0Q-22 -28 0 -76Q22 -28 54 0Z", c) + path("M8 0Q14 -40 0 -76Q22 -28 54 0Z", d)
-    out += path("M-14 0Q-5 -26 0 -50Q6 -26 13 0Z", p["dark"]) + path("M-14 0Q-5 -26 0 -50Q-8 -22 -22 0Z", "#f0d9a6")
-    return out + rect(-1, -88, 2, 14, p["wood_d"]) + "</g>"
-
-
-def fire(x, y, s):
-    out = f'<g transform="translate({x} {y}) scale({s})">'
-    out += '<rect x="-20" y="-6" width="40" height="7" rx="3" fill="#5b3524" transform="rotate(12)"/><rect x="-20" y="-6" width="40" height="7" rx="3" fill="#432618" transform="rotate(-14)"/>'
-    out += path("M-15 -4Q-20 -24 -6 -36Q-6 -26 0 -28Q-3 -46 9 -58Q8 -42 15 -32Q21 -20 14 -4Q0 4 -15 -4Z", "#ee6b2d", 'class="a flame"')
-    out += path("M-9 -4Q-12 -17 -3 -26Q0 -20 3 -22Q3 -32 8 -38Q8 -26 11 -20Q13 -10 8 -3Q0 2 -9 -4Z", "#ffc24a", 'class="a flame b"')
-    out += path("M-4 -3Q-6 -11 1 -18Q7 -10 4 -3Q0 0 -4 -3Z", "#fff3c4", 'class="a flame b"')
+def puff(x, y, cls, s=1, seed=0):
+    r = random.Random(seed)
+    out = f'<g class="{cls}">'
+    for a, b, q in ((0, 0, 11), (13, -7, 14), (28, -4, 12), (20, 7, 11), (38, -13, 9)):
+        k = [(x + (a + q * (1 + r.uniform(-.1, .1)) * math.cos(t * .52)) * s, y + (b + q * math.sin(t * .52)) * s) for t in range(12)]
+        out += poly(k, "#efe4c8", f'stroke="{SOFT}" stroke-width="1"')
     return out + "</g>"
 
 
-def creature(x, y, s, kind, p):
-    g = f'<g transform="translate({x} {y}) scale({s})"><ellipse cx="2" cy="1" rx="13" ry="3.5" fill="#000" opacity=".28"/>'
-    if kind == "skeleton":
-        b = "#eee3c4"
-        g += rect(-5, -14, 2.6, 14, b) + rect(2.4, -14, 2.6, 14, b) + rect(-1.2, -30, 2.4, 17, b)
-        g += "".join(rect(-7, -29 + i * 4.4, 14, 2.2, b) for i in range(3)) + rect(-6, -15, 12, 2.6, b)
-        g += path("M-7 -36Q-8 -47 0 -47Q8 -47 7 -36L3 -32H-3Z", b) + '<circle cx="-3" cy="-39.5" r="1.9" fill="#1c2a2a"/><circle cx="3" cy="-39.5" r="1.9" fill="#1c2a2a"/>'
-        g += rect(9, -44, 2, 32, "#aebbb8") + rect(6, -20, 8, 2, "#6b4a2c")
-    if kind == "demon":
-        g += path("M-6 -26Q-22 -50 -32 -38Q-26 -36 -25 -28Q-19 -30 -16 -22ZM6 -26Q22 -50 32 -38Q26 -36 25 -28Q19 -30 16 -22Z", "#6b1a26")
-        g += path("M-9 0L-7 -28Q0 -34 7 -28L9 0H3L0 -12L-3 0Z", "#a92c31") + path("M1 -31Q6 -30 7 -28L9 0H3L1 -9Z", "#7b1d29")
-        g += path("M-6 -34Q-6 -44 0 -44Q6 -44 6 -34L0 -29Z", "#b93535") + path("M-5 -41Q-12 -44 -10 -53Q-7 -47 -2 -44ZM5 -41Q12 -44 10 -53Q7 -47 2 -44Z", "#eadbb5")
-        g += '<circle cx="-2.4" cy="-37" r="1.4" fill="#ffd45c"/><circle cx="2.4" cy="-37" r="1.4" fill="#ffd45c"/>'
-    if kind == "mage":
-        g += path("M-12 0Q-8 -20 -5 -32H5Q8 -20 12 0Z", "#2f5f86") + path("M2 0Q3 -20 1 -32H5Q8 -20 12 0Z", "#1f4263")
-        g += '<circle cy="-35" r="5.4" fill="#efc39b"/>' + path("M-5 -34Q0 -14 5 -34Q0 -30 -5 -34Z", "#f4efe0")
-        g += path("M-11 -37Q0 -42 11 -37L3 -44Q2 -56 8 -60Q-4 -58 -4 -44Z", "#2f5f86")
-        g += rect(14, -46, 2.2, 46, "#6b4a2c") + '<circle class="glow" cx="15" cy="-49" r="5" fill="#8ff0e0"/>'
-    return g + "</g>"
-
-
-def ship(p):
-    out = path("M-62 -4H60Q52 20 38 24H-40Q-56 18 -62 -4Z", p["wood"]) + path("M-62 -4H60L58 3H-60Z", "#d49a56") + path("M-46 24H38Q48 20 54 10H-54Q-50 20 -40 24Z", p["wood_d"])
-    out += path("M-62 -4L-64 -20H-38V-4Z", p["wood"]) + rect(-64, -22, 28, 4, "#d49a56")
-    out += rect(-4, -98, 4, 96, p["wood_d"]) + rect(30, -72, 3.4, 70, p["wood_d"])
-    out += path("M-36 -88H30Q42 -58 30 -30H-36Q-20 -58 -36 -88Z", "#fbeecb") + path("M12 -88H30Q42 -58 30 -30H12Q24 -58 12 -88Z", "#dcc79a")
-    # a compass rose on the sail
-    out += path("M3 -78L8 -64 22 -59 8 -54 3 -40 -2 -54 -16 -59 -2 -64Z", "#c5303a") + path("M3 -78L8 -64 22 -59 3 -59Z M3 -40L-2 -54 -16 -59 3 -59Z", "#8d1f2e")
-    out += path("M36 -68Q62 -44 58 -16L36 -14Z", "#fbeecb") + path("M60 -4L90 -18 60 -8Z", p["wood_d"])
-    out += path("M0 -98q9 -4 15 0t13 0l-6 6 6 6q-7 4 -13 0t-15 0z", "#c5303a", 'class="wave"')
-    return out
-
-
-def raven():
-    """A post raven with an envelope, facing right."""
-    b = "#1d2a31"
-    out = path("M-14 0Q-4 -9 10 -5L17 -3 10 0Q2 8 -10 4L-22 6Z", b) + '<circle cx="9" cy="-3.6" r="1.1" fill="#fff"/>'
-    out += path("M-6 -2Q-14 -20 -24 -22Q-10 -24 4 -4Z", b, 'class="wing"')
-    out += rect(-7, 8, 17, 11, "#fff6de") + '<path d="M-7 8l8.5 6.5L10 8" fill="none" stroke="#c5303a" stroke-width="1.6"/>'
-    return out
-
-
-def hero(p):
-    W, H = 1200, 620
-    rnd = random.Random(11)
-    o = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" role="img" aria-label="Lukas Lewandowski, QA automation engineer">']
-    o.append(f"<style>{CSS}</style><defs>")
-    o.append(f'<linearGradient id="s" x2="0" y2="1"><stop stop-color="{p["sky0"]}"/><stop offset=".46" stop-color="{p["sky1"]}"/><stop offset=".78" stop-color="{p["sky2"]}"/><stop offset="1" stop-color="{p["sky3"]}"/></linearGradient>')
-    o.append(f'<linearGradient id="w" x2="0" y2="1"><stop stop-color="{p["sea0"]}"/><stop offset=".3" stop-color="{p["sea1"]}"/><stop offset="1" stop-color="{p["sea2"]}"/></linearGradient>')
-    o.append(f'<radialGradient id="h"><stop stop-color="{p["halo"]}" stop-opacity=".85"/><stop offset="1" stop-color="{p["halo"]}" stop-opacity="0"/></radialGradient>')
-    o.append('<radialGradient id="f"><stop stop-color="#ffb347" stop-opacity=".85"/><stop offset=".5" stop-color="#ff8a3c" stop-opacity=".3"/><stop offset="1" stop-color="#ff8a3c" stop-opacity="0"/></radialGradient></defs>')
-    o.append(rect(0, 0, W, 400, "url(#s)"))
-    if p["stars"]:
-        for i in range(90):
-            x, y = rnd.uniform(0, W), rnd.uniform(0, 270)
-            o.append(f'<circle cx="{x:.0f}" cy="{y:.0f}" r="{rnd.choice([.9,1.2,1.7])}" fill="#fff6dc" opacity="{rnd.uniform(.35,.95):.2f}"' + (f' class="tw" style="animation-delay:-{rnd.uniform(0,3):.1f}s"' if i % 4 == 0 else "") + "/>")
-    sy = 282 if p["stars"] else 348
-    o.append(f'<circle cx="262" cy="{sy}" r="190" fill="url(#h)"/><circle cx="262" cy="{sy}" r="{34 if p["stars"] else 48}" fill="{p["disc"]}"/>')
-    if p["stars"]:
-        o.append(f'<circle cx="252" cy="{sy-8}" r="6" fill="#d9dcc4"/><circle cx="272" cy="{sy+9}" r="8" fill="#d9dcc4"/><circle cx="270" cy="{sy-15}" r="4" fill="#d9dcc4"/>')
-    for x, y, s, d in [(905, 112, 1.15, 0), (1085, 58, .8, -20), (700, 226, .6, -35), (60, 262, .7, -10)]:
-        o.append(f'<g class="sail" style="animation-delay:{d}s"><path transform="translate({x} {y}) scale({s})" fill="{p["cloud"]}" opacity=".8" d="M-90 12Q-86 -6 -58 -5Q-46 -28 -16 -20Q6 -38 32 -18Q62 -22 68 0Q92 0 96 12Z"/></g>')
-    o.append(ridge([(470, 268, 130), (590, 214, 160), (740, 246, 150), (880, 176, 190), (1050, 226, 170), (1190, 190, 170)], p["far"], p["far_l"], p["snow"], p, True))
-    o.append(ridge([(420, 330, 110), (690, 306, 130), (800, 318, 120), (1130, 296, 150)], p["mid"], p["mid_l"], p["snow"], p, False))
-    # sea
-    o.append(rect(0, 372, 620, 170, "url(#w)"))
-    for i in range(15):
-        w = 74 - i * 2 + rnd.uniform(-20, 20)
-        o.append(rect(262 - w / 2 + rnd.uniform(-10, 10), 377 + i * 8, w, 2.6, p["glint"], f'rx="1.3" class="glint" style="animation-delay:-{rnd.uniform(0,4):.1f}s"'))
-    for i in range(16):
-        o.append(rect(rnd.uniform(-10, 400), rnd.uniform(392, 500), rnd.uniform(16, 44), 2, p["glint"], 'rx="1" opacity=".28"'))
-    # land, back to front
-    o.append(path("M290 462Q340 400 420 388Q460 378 500 378Q620 352 760 372Q900 330 1040 340Q1130 342 1200 360V620H290Z", p["hill0"]))
-    for x, y, s in [(498, 384, .55), (520, 382, .7), (545, 380, .55), (722, 376, .6), (742, 376, .75), (766, 374, .6), (1176, 366, .8), (1152, 362, .6)]:
-        o.append(pine(x, y, s, p))
-    o.append(path("M215 500Q270 482 310 456Q380 416 470 424Q620 400 760 430Q860 380 1000 380Q1120 380 1200 410V620H215Z", p["hill1"]))
-    o.append(castle(1012, 398, p))
-    # the raven post
-    o.append(tower(430, 434, 38, 120, p, "wall", 66, [(-2, 20), (-2, 58)]) + flag(430, 252, p, "#c5303a", .8))
-    o.append(rect(404, 352, 14, 4, p["wood_d"]) + rect(446, 352, 18, 4, p["wood_d"]) + path("M446 356l14 0-14 12z", p["wood_d"]))
-    o.append(poly([(449, 434), (449, 404), (468, 388), (490, 404), (490, 434)], p["wall_d"]) + poly([(442, 408), (466, 382), (496, 408)], p["roof_d"]) + rect(460, 414, 13, 20, p["wood_d"]))
-    # the gate
-    o.append(rect(560, 386, 100, 56, p["wall"]) + rect(560, 386, 100, 5, p["wall_l"]) + battlements(560, 386, 100, 7, p, p["wall"]))
-    o.append(path("M588 442V412a22 22 0 0 1 44 0V442Z", p["dark"]))
-    o.append("".join(rect(593 + i * 8.5, 388, 2.4, 22 + 4 * (i % 2), p["iron_l"]) for i in range(5)) + rect(589, 401, 42, 2.2, p["iron_l"]))
-    o.append(tower(552, 446, 34, 84, p, "wall", None, [(-2, 26)]) + tower(668, 446, 34, 84, p, "wall", None, [(-2, 26)]))
-    for lx in (578, 642):
-        o.append(f'<circle class="glow" cx="{lx}" cy="414" r="20" fill="url(#f)"/><circle cx="{lx}" cy="414" r="3.4" fill="#ffd06a"/>')
-    # road and foreground
-    o.append(path("M0 512Q150 478 330 486Q440 448 600 456Q800 440 920 456Q1060 440 1200 462V620H0Z", p["hill2"]))
-    o.append(path("M0 590Q120 566 330 584Q470 598 620 612Q900 572 1200 588V620H0Z", p["hill3"]))
-    o.append(path("M592 442H630Q640 478 596 508Q520 552 556 620H700Q640 556 690 516Q736 476 640 442Z", p["road"]))
-    o.append(path("M640 442Q736 476 690 516Q640 556 700 620H684Q626 556 676 514Q716 478 630 442Z", p["road_d"]))
-    for x, y, s in [(24, 540, 1.1), (62, 556, 1.35), (1172, 548, 1.5), (1128, 560, 1.15), (1090, 556, .9), (500, 494, .8), (478, 500, .65)]:
-        o.append(pine(x, y, s, p))
-    # knights sent through the gate
-    for i, (x, y, s) in enumerate([(618, 480, .72), (652, 512, .92), (612, 556, 1.18)]):
-        o.append(knight(x, y, s, p, "#c5303a", i))
-    # the encampment
-    o.append(tent(150, 562, .95, p, "#b4553d", "#7c3431") + tent(372, 556, .8, p, "#3d7f86", "#28575f"))
-    o.append(f'<circle class="glow" cx="262" cy="548" r="120" fill="url(#f)" opacity="{p["glow"]}"/><g opacity="{p["glow"]}"><circle cx="262" cy="548" r="105" fill="url(#f)"/></g>')
-    o.append(creature(212, 566, 1.1, "skeleton", p) + creature(312, 566, 1.12, "mage", p) + creature(243, 556, .95, "demon", p) + fire(272, 574, .85))
-    # the cannon and its shot
-    o.append(cannon(816, 552, p))
-    o.append(f'<g class="bx"><g class="by ball"><circle cx="860" cy="488" r="7.5" fill="{p["iron"]}"/><circle cx="857.6" cy="485.5" r="2.2" fill="{p["iron_l"]}"/></g></g>')
-    o.append(smoke(862, 486, "puff", 1) + smoke(1000, 362, "hit", 1))
-    # ship and raven
-    o.append(f'<g transform="translate(118 432) scale(.82)"><g class="ship">{ship(p)}</g></g>' + rect(66, 450, 106, 3, p["glint"], 'rx="1.5" opacity=".5"'))
-    o.append(f'<g class="rx"><g class="ry"><g transform="translate(394 338)">{raven()}</g></g></g>')
-    # names of the places
-    o.append(ribbon(122, 466, "Travel Memory", p) + ribbon(432, 446, "DevMail", p) + ribbon(610, 292, "Claude picks the tests", p, 21))
-    o.append(ribbon(1034, 432, "Cannon Castle Crusher", p) + ribbon(262, 578, "Agentholm", p))
-    # the title
-    o.append(text("Lukas Lewandowski", 48, 104, 92, p["ink"], TITLE))
-    o.append(text("QA automation engineer in Switzerland.", 52, 148, 30, p["sub"]) + text("I test payments, build with Claude and make games.", 52, 182, 30, p["sub"]))
+def map_sheet(night):
+    global R
+    R = random.Random(1403)
+    W, H = 1200, 660
+    lit = [] if night else None
+    # the shot: straight in x, part of a parabola in y, so it follows the dotted line exactly
+    gx, gy = 756, 556
+    (sx, sy), (ex, ey), top = muzzle(gx, gy), (980, 344), 200
+    rise, fall = math.sqrt(sy - top), math.sqrt(ey - top)
+    ease = f"cubic-bezier(.333,{2*rise/(rise+fall)/3:.3f},.667,{1-2*fall/(rise+fall)/3:.3f})"
+    shot = (f"@keyframes bx{{0%,6%{{transform:none}}22%,to{{transform:translateX({ex-sx:.1f}px)}}}}"
+            f"@keyframes by{{0%,5.9%{{transform:none;opacity:0}}6%{{transform:none;opacity:1;animation-timing-function:{ease}}}22%{{transform:translateY({ey-sy:.1f}px);opacity:1}}22.4%,to{{transform:translateY({ey-sy:.1f}px);opacity:0}}}}"
+            "@keyframes pf{0%,5.5%{transform:scale(.2);opacity:0}7.5%{transform:scale(.9);opacity:1}26%{transform:scale(1.5) translate(5px,-9px);opacity:0}to{opacity:0}}"
+            "@keyframes hit{0%,21.8%{transform:scale(.3);opacity:0}23.5%{transform:scale(.8);opacity:1}42%{transform:scale(1.3) translateY(-7px);opacity:0}to{opacity:0}}")
+    o = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" role="img" aria-label="Lukas Lewandowski, QA automation engineer"><style>{CSS}{shot}</style><defs>{defs()}</defs>']
+    a = o.append
+    a(f'<rect width="{W}" height="{H}" fill="{PAPER}"/>')
+    # --- washes ---
+    coast = curve([(0, 236), (90, 244), (176, 262), (232, 300), (276, 352), (300, 408), (268, 452), (236, 500), (262, 548), (322, 590), (336, 640), (330, 700)], 10)
+    a(poly([(0, 180)] + [(W, 180), (W, H), (330, 700)] + coast[::-1], "url(#land)"))
+    for pts, c, op in ((curve([(330, 300), (480, 262), (700, 262), (880, 300), (720, 350), (500, 372), (330, 300)]), MOSS, .4), (curve([(780, 380), (960, 330), (1200, 330), (1200, 470), (1000, 480), (800, 450), (780, 380)]), MOSS, .55), (curve([(330, 520), (520, 480), (760, 500), (1200, 500), (1200, 700), (360, 700), (330, 520)]), "#a59c5e", .42)):
+        a(poly(pts, c, f'opacity="{op}"'))
+    sea = [(0, 236)] + coast + [(0, 700)]
+    a(poly(sea, WATER))
+    off = [(x - 26 - 6 * math.sin(y / 30), y + 10) for x, y in coast]
+    a(poly([(0, 250)] + off + [(0, 700)], WATER_D, 'opacity=".42"'))
+    # wind rose and rhumb lines
+    rose = (92, 550)
+    for i in range(32):
+        t = i * math.pi / 16
+        a(f'<path d="M{rose[0]} {rose[1]}l{n1(900*math.cos(t))} {n1(900*math.sin(t))}" stroke="{INK if i%4 else BLOOD}" stroke-width=".7" opacity=".17"/>')
+    # --- mountains ---
+    for x, y, w, h in ((1140, 246, 105, 116), (1020, 246, 92, 98), (700, 246, 74, 66), (900, 250, 112, 138), (800, 254, 92, 104), (1090, 262, 84, 82), (970, 264, 74, 70), (640, 258, 62, 48)):
+        a(crag(x, y, w, h))
+    for x, y, w in ((560, 262, 70), (470, 268, 64), (330, 282, 60), (740, 274, 70), (860, 282, 74), (1150, 284, 70)):
+        k = curve([(x - w, y), (x - w * .4, y - 15), (x + w * .1, y - 19), (x + w * .6, y - 9), (x + w, y)], 6)
+        a(poly(k, "#b1aa75") + line(k, 1, SOFT) + hatch(k[12:] , 64, 4, .7, SOFT, .7))
+    # --- river ---
+    mid = curve([(832, 262), (800, 292), (826, 324), (786, 362), (716, 398), (640, 428), (540, 440), (430, 436), (350, 424), (286, 418)], 10)
+    n, bankl, bankr = len(mid), [], []
+    for i, (x, y) in enumerate(mid):
+        (x0, y0), (x1, y1) = mid[max(0, i - 1)], mid[min(n - 1, i + 1)]
+        d, w = math.hypot(x1 - x0, y1 - y0) or 1, 3 + 13 * i / n
+        bankl.append((x + (y1 - y0) / d * w, y - (x1 - x0) / d * w * .7))
+        bankr.append((x - (y1 - y0) / d * w, y + (x1 - x0) / d * w * .7))
+    a(poly(bankl + bankr[::-1], WATER) + line(bankl, 1.2) + line(bankr, 1.2))
+    a('<g class="rip">' + "".join(line([mid[i], mid[min(n - 1, i + 3)]], .8, "#4c6b6a", .7) for i in range(12, n - 4, 7)) + "</g>")
+    a(line(coast[:52], 1.6) + line(coast[56:], 1.6))
+    for k, op in ((7, .6), (14, .4), (21, .22)):
+        a(line([(x - k, y + k * .35) for x, y in coast], .8, "#3f5c5c", op))
+    a('<g class="rip">' + "".join(line(curve([(x, y), (x + 7, y - 3), (x + 14, y), (x + 21, y - 3), (x + 28, y)], 4), .9, "#3f5c5c", .65) for x, y in ((36, 300), (120, 292), (196, 344), (40, 372), (212, 420), (30, 462), (190, 500), (150, 590), (206, 566), (222, 380))) + "</g>")
+    # --- fields and roads ---
+    a(field([(846, 356), (900, 344), (930, 368), (872, 382)], 6, "#cbb469") + field([(704, 292), (764, 284), (776, 306), (712, 316)], 5, "#c7b06a") + field([(664, 470), (742, 456), (770, 484), (684, 500)], 7, "#cbb469") + field([(748, 455), (800, 446), (832, 470), (776, 482)], 5, "#a9a35f") + field([(330, 462), (396, 456), (404, 482), (330, 490)], 6, "#c7b06a"))
+    road = lambda pts, w: "".join((f'<path d="M{"L".join(f"{n1(x)} {n1(y)}" for x, y in curve(pts))}" fill="none" stroke="{c}" stroke-width="{ww}" stroke-linecap="round" stroke-linejoin="round" opacity="{op}"/>') for c, ww, op in ((SOFT, w + 2.4, .8), ("#dcc792", w, 1)))
+    a(road([(604, 404), (600, 440), (590, 474), (612, 520), (650, 560), (664, 612), (650, 690)], 13) + road([(590, 484), (540, 508), (500, 552)], 7) + road([(626, 540), (700, 546), (770, 540)], 7) + road([(560, 384), (480, 372), (410, 366)], 5) + road([(660, 384), (760, 352), (850, 398), (960, 404), (1010, 384)], 6))
+    a(poly([(576, 416), (632, 416), (636, 450), (570, 452)], "#cdbb8f") + line([(576, 414), (570, 453)], 1.6) + line([(632, 414), (637, 451)], 1.6) + "".join(line([(574, y), (634, y - .5)], .7, op=.5) for y in range(420, 450, 5)))
+    # --- woods behind ---
+    a(wood(300, 356, 304, 336, 13, spruce, .75) + wood(446, 520, 300, 330, 13, oak, .85) + wood(700, 780, 330, 344, 9, oak, .75) + wood(860, 900, 306, 336, 9, spruce, .7) + wood(1130, 1186, 300, 350, 16, spruce, .85))
+    # --- DevMail: the post tower ---
+    a(house(410, 366, 22, 34, 15, 13, lit=lit, frame=True) + drum(394, 366, 34, 94, STONE, STONE_D, lit, 48) + line([(394, 224), (394, 208)], 1.2) + pennon(394, 208, .8, BLOOD))
+    a(f'<path d="M376 304h-13M376 312h-10M412 304h12" stroke="{INK}" stroke-width="2"/>')
+    bird = lambda x, y, s: f'<path d="M{x-9*s:g} {y-4*s:g}Q{x-4*s:g} {y-6*s:g} {x:g} {y:g}Q{x+4*s:g} {y-7*s:g} {x+10*s:g} {y-5*s:g}Q{x+4*s:g} {y-3*s:g} {x:g} {y+2.5*s:g}Q{x-4*s:g} {y-2*s:g} {x-9*s:g} {y-4*s:g}Z" fill="{INK}"/>'
+    birds = '<g class="bird">' + bird(352, 262, .9) + bird(338, 274, .75) + bird(322, 258, .7) + "</g>"
+    # --- the town and its gate ---
+    a(wall(520, 352, 590, 334, 24, STONE_D, 8) + wall(590, 334, 690, 350, 24, STONE_D, 10))
+    for x, y, w, d, h, r in ((548, 356, 18, 26, 13, 13), (626, 352, 18, 28, 13, 12), (584, 352, 17, 24, 14, 13), (536, 372, 18, 28, 13, 13), (640, 370, 18, 26, 13, 13)):
+        a(house(x, y, w, d, h, r, "#e0d3b0", lit=lit, frame=True))
+    a(house(588, 376, 24, 44, 24, 20, lit=lit) + keep(572, 378, 16, 9, 54, STONE, STONE_D, lit, 34, wins=1))
+    a(drum(520, 372, 24, 44, STONE, STONE_D, lit, 24, 1) + drum(690, 372, 24, 44, STONE, STONE_D, lit, 24, 1))
+    a(wall(520, 380, 582, 402, 26, STONE, 7) + wall(626, 402, 690, 380, 26, STONE, 7))
+    a(shape([(578, 404), (578, 350), (630, 350), (630, 404)], STONE, 1.3) + courses(578, 352, 52, 40) + f'<path d="M591 404v-20a13 14 0 0 1 26 0v20z" fill="{LEATHER_DEEP}" stroke="{INK}" stroke-width="1.4"/><path d="M596 374v14M601 371v19M607 371v19M612 374v14M592 380h24" stroke="#b7a47c" stroke-width="1.4"/>')
+    a(merlons(576, 350, 632, 350, 6, 8, STONE) + drum(574, 406, 26, 72, STONE, STONE_D, lit) + drum(634, 406, 26, 72, STONE, STONE_D, lit))
+    # --- the besieged castle ---
+    hill = curve([(846, 404), (892, 380), (950, 366), (1050, 362), (1130, 372), (1186, 402)], 8)
+    a(poly(hill + [(1186, 416), (846, 414)], "#a39c62") + line(hill, 1.1, SOFT) + "".join(line([(x, 404 - abs(1016 - x) * -.02), (x + 9, 418)], .8, SOFT, .8) for x in range(880, 1170, 13)))
+    a(keep(988, 344, 44, 26, 122, BRICK, BRICK_D, lit, 0, 5, 3) + line([(1024, 206), (1024, 182)], 1.3) + pennon(1024, 182, 1, GOLD_DEEP))
+    a(house(1050, 346, 28, 48, 38, 26, BRICK, lit=lit) + drum(930, 352, 34, 92, BRICK, BRICK_D, lit, 40) + drum(1122, 358, 36, 86, BRICK, BRICK_D, lit, 42))
+    a(wall(930, 384, 1122, 384, 44, BRICK, 17))
+    br = [(966, 386), (961, 368), (972, 356), (966, 344), (978, 330), (1006, 330), (1010, 344), (1002, 356), (1014, 370), (1010, 386)]
+    a(poly(br, "#5b4632") + hatch(br, 40, 3, .8, LEATHER_DEEP, .8) + line(br, 1.6) + line([(978, 330), (971, 334), (960, 330)], 1.2))
+    a(shape([(1048, 386), (1048, 334), (1088, 334), (1088, 386)], BRICK, 1.3) + courses(1048, 336, 40, 30) + merlons(1046, 334, 1090, 334, 5, 8, BRICK) + f'<path d="M1057 386v-17a11 12 0 0 1 22 0v17z" fill="{LEATHER_DEEP}" stroke="{INK}" stroke-width="1.4"/>')
+    a(drum(930, 390, 36, 74, BRICK, BRICK_D, lit) + drum(1124, 390, 38, 78, BRICK, BRICK_D, lit))
+    for _ in range(34):
+        x, s = R.gauss(988, 21), R.uniform(3, 7)
+        y = 394 - max(0, 15 - abs(x - 988) * .5) * R.random()
+        a(shape([(x, y), (x + s, y - s * .3), (x + s * 1.1, y - s), (x + s * .2, y - s * .9)], R.choice([BRICK, BRICK_D, "#c98d6c"]), .7))
+    # --- woods in front ---
+    a(wood(1060, 1180, 486, 632, 68, spruce, 1.05) + wood(842, 940, 424, 446, 15, oak, .85) + wood(690, 770, 578, 606, 14, oak, 1.05) + wood(452, 540, 470, 484, 10, oak, .8) + wood(300, 336, 520, 552, 7, oak, .85, lambda x, y: x < 300))
+    # --- the sealed men march out ---
+    for x, y, s in ((590, 478, .72), (606, 516, .86), (640, 556, 1.02)):
+        a(soldier(x, y, s, True))
+    # --- the camp ---
+    a(pavilion(376, 538, .82, "#dccfa9", "#5f7484") + pavilion(520, 540, .78, "#dccfa9", TILE_D) + pavilion(446, 528, 1, "#e6dab8", BLOOD))
+    a(line([(396, 566), (404, 544)], 1.3) + line([(412, 566), (404, 544)], 1.3) + line([(402, 566), (406, 540)], 1.3))
+    a(f'<circle class="gl" cx="466" cy="552" r="{78 if night else 34}" fill="url(#fire)"/>' if not night else "")
+    a('<g class="sm">' + "".join(line(curve([(466 + d, 536), (470 + d, 522), (463 + d, 508), (470 + d, 494)], 5), 1.1, SOFT, .7) for d in (-3, 3)) + "</g>")
+    fire = line([(454, 560), (478, 554)], 3, WOOD_D) + line([(454, 554), (478, 560)], 3, WOOD_D)
+    fire += f'<path class="fl" d="M457 556Q454 546 461 540Q462 545 464 544Q463 535 469 530Q469 538 473 543Q478 551 474 557Q466 561 457 556Z" fill="#d8642a" stroke="{BLOOD_DEEP}" stroke-width="1"/><path class="fl" d="M462 556Q461 550 466 545Q471 551 469 556Q466 558 462 556Z" fill="{GOLD}"/>'
+    # --- the siege ---
+    for x, y in ((872, 540), (900, 552)):
+        a(soldier(x, y, .8))
+    a(bombard(gx, gy))
+    N = 22
+    dots = [(sx + (ex - sx) * i / N, top + ((rise - (i / N) * (rise - fall)) ** 2)) for i in range(3, N)]
+    a("".join(f'<circle cx="{n1(x)}" cy="{n1(y)}" r="1.7" fill="{BLOOD}"/>' for x, y in dots))
+    a(f'<g class="bx"><g class="by ball"><circle cx="{sx:.1f}" cy="{sy:.1f}" r="6" fill="#6d675a" stroke="{INK}" stroke-width="1.3"/></g></g>')
+    a(puff(sx + 4, sy + 2, "pf", 1.05, 1) + puff(ex - 8, ey + 6, "hit", 1, 2))
+    # --- the ship ---
+    a('<g class="ship" style="transform-origin:128px 400px">' + cog(128, 392, .92) + "</g>" + "".join(line(curve([(x, y), (x + 9, y - 3), (x + 18, y), (x + 27, y - 3)], 4), 1.1, "#33504f") for x, y in ((66, 408), (96, 412), (132, 411), (166, 407))))
+    # --- the wind rose ---
+    a(f'<circle cx="{rose[0]}" cy="{rose[1]}" r="37" fill="{PAPER}" opacity=".85" stroke="{INK}" stroke-width="1.2"/><circle cx="{rose[0]}" cy="{rose[1]}" r="32" fill="none" stroke="{SOFT}" stroke-width=".8"/>')
+    for i in sorted(range(16), key=lambda i: (i % 2 == 0) + (i % 4 == 0)):
+        t, r = i * math.pi / 8, 36 if i % 4 == 0 else 27 if i % 2 == 0 else 17
+        q = lambda b, rr: (rose[0] + rr * math.sin(b), rose[1] - rr * math.cos(b))
+        a(poly([rose, q(t - .39, r * .3), q(t, r)], BLOOD if i % 4 == 0 else PAPER_HI, f'stroke="{INK}" stroke-width=".7"') + poly([rose, q(t + .39, r * .3), q(t, r)], INK, f'stroke="{INK}" stroke-width=".7"'))
+    # --- paper over everything ---
+    a(f'<rect width="{W}" height="{H}" fill="url(#mottle)"/><rect width="{W}" height="{H}" fill="url(#grain)"/><rect width="{W}" height="{H}" fill="url(#burn)"/>')
+    if night:
+        a('<defs><radialGradient id="dark" gradientUnits="userSpaceOnUse" cx="466" cy="520" r="860"><stop stop-color="#1b120c" stop-opacity=".12"/><stop offset=".3" stop-color="#150f12" stop-opacity=".6"/><stop offset="1" stop-color="#0b0a10" stop-opacity=".82"/></radialGradient></defs>')
+        a(f'<rect width="{W}" height="{H}" fill="url(#dark)"/>')
+        a('<g class="gl"><circle cx="466" cy="550" r="150" fill="url(#fire)" opacity=".75"/><circle cx="604" cy="396" r="46" fill="url(#fire)" opacity=".6"/><circle cx="988" cy="372" r="44" fill="url(#fire)" opacity=".5"/></g>')
+        a("".join(f'<circle cx="{n1(x)}" cy="{n1(y-h/2)}" r="{h*.95:.1f}" fill="url(#fire)" opacity=".7"/><path d="M{n1(x-1.9)} {n1(y)}v{-h+2}q1.9 -3 3.8 0v{h-2}z" fill="#ffd27a"/>' for x, y, h in lit))
+    a(fire + birds)
+    # --- the interface ---
+    a(banner(136, 440, "Travel map", "Travel Memory") + banner(394, 380, "Test inboxes", "DevMail") + banner(604, 208, "Agent in CI", "Claude picks the tests"))
+    a(banner(1022, 424, "Siege game", "Cannon Castle Crusher") + banner(446, 578, "RPG for Claude Code", "Agentholm"))
+    a(card(34, 34, 684, 158) + arms(60, 54, 96, 118))
+    x0 = 182
+    a(text("Lukas Lewandowski", x0, 103, 64, INK, GOTH) + rule(x0 + 2, 690, 122))
+    a(text("QA automation engineer in Switzerland.", x0, 148, 23, "#4a3520") + text("I test payments, build with Claude and make games.", x0, 173, 23, "#4a3520"))
+    a(card(1040, 34, 126, 82, False) + text("Years in QA", 1103, 61, 18, BLOOD, CAPS, "middle") + text("10+", 1103, 98, 38, INK, CAPS, "middle"))
+    a(binding(W, H))
     return "".join(o) + "</svg>"
 
 
@@ -373,57 +558,79 @@ SPECS = ["login", "checkout", "roles", "export", "refund", "invoice", "search", 
 CHOSEN = {"checkout", "refund", "webhook"}
 
 
-def selector():
-    """How the CI job works: a diff goes in, a few specs come out."""
-    W, H = 1200, 330
+def shield(x, y, i, on):
+    d = f"M{x-31} {y}H{x+31}V{y+36}Q{x+30} {y+60} {x} {y+76}Q{x-30} {y+60} {x-31} {y+36}Z"
+    f, c = [("#5f7484", LIGHT), (BLOOD, GOLD), ("#6f7a48", LIGHT), (GOLD_DEEP, INK), (LAPIS, GOLD), ("#7b3b29", LIGHT), ("#77705f", LIGHT), (GOLD_DEEP, BLOOD), ("#5f7484", GOLD), ("#6f7a48", GOLD)][i]
+    # the ordinaries of heraldry, one to a shield
+    ch = [f"M{x-9} {y}h18v80h-18z", f"M{x-33} {y+46}L{x} {y+18}l33 28v16L{x} {y+34}l-33 28z", f"M{x-33} {y+24}h66v18h-66z", f"M{x-31} {y}h14l50 58v16z",
+          f"M{x-7} {y}h14v24h26v14h-26v42h-14v-42h-26v-14h26z", f"M{x-33} {y}h66v22h-66z", f"M{x-33} {y+12}h66v10h-66zM{x-33} {y+34}h66v10h-66z", f"M{x-31} {y}h12L{x} {y+24} {x+19} {y}h12v10L{x+9} {y+35} {x+30} {y+60}l-9 8L{x} {y+45}l-21 23-9-8L{x-9} {y+35} {x-31} {y+10}z",
+          f"M{x} {y+10}l18 25-18 25-18-25z", f"M{x} {y}h33v36h-33zM{x-33} {y+36}h33v44h-33z"][i]
+    out = f'<g{"" if on else " opacity=" + chr(34) + ".5" + chr(34)}><clipPath id="c{i}"><path d="{d}"/></clipPath><path d="{d}" transform="translate(2 3)" fill="{INK}" opacity=".3"/>'
+    out += f'<g clip-path="url(#c{i})"><rect x="{x-33}" y="{y}" width="66" height="80" fill="{f}"/><path d="{ch}" fill="{c}"/><rect x="{x}" y="{y}" width="33" height="80" fill="{INK}" opacity=".16"/></g>'
+    return out + f'<path d="{d}" fill="none" stroke="{INK}" stroke-width="2"/></g>'
+
+
+def seal(x, y, i):
+    r = random.Random(i + 5)
+    k = curve([(x + 23 * r.uniform(.92, 1.13) * math.cos(t * math.pi / 6), y + 23 * r.uniform(.92, 1.13) * math.sin(t * math.pi / 6)) for t in range(12)], 4)
+    out = poly([(a + 1.5, b + 3) for a, b in k], INK, 'opacity=".4"') + poly(k, BLOOD, f'stroke="{BLOOD_DEEP}" stroke-width="1.2"')
+    out += f'<circle cx="{x}" cy="{y}" r="16" fill="{BLOOD_HI}" stroke="{BLOOD_DEEP}" stroke-width="1.6"/><path d="M{x-14} {y-11}Q{x-4} {y-21} {x+10} {y-17}" fill="none" stroke="#e58a72" stroke-width="2" stroke-linecap="round" opacity=".8"/>'
+    out += f'<path d="M{x-8} {y+1}l6 7 11-14" fill="none" stroke="{BLOOD_DEEP}" stroke-width="5" transform="translate(0 1.5)"/><path d="M{x-8} {y+1}l6 7 11-14" fill="none" stroke="{LIGHT}" stroke-width="4"/>'
+    return f'<g class="seal" style="animation-delay:{-4 + .35 * i:.2f}s">{out}</g>'
+
+
+def quill(x, y):
+    """A goose quill in its ink horn."""
+    spine = curve([(x, y), (x + 14, y - 62), (x + 42, y - 126), (x + 78, y - 176)], 12)
+    up = [(a - 15 * math.sin(math.pi * min(1, i / 24)) - 2, b - 5 * math.sin(math.pi * i / 24)) for i, (a, b) in enumerate(spine[12:])]
+    dn = [(a + 13 * math.sin(math.pi * min(1, i / 24)) + 1, b + 7 * math.sin(math.pi * i / 24)) for i, (a, b) in enumerate(spine[12:])]
+    out = poly([(a + 6, b + 7) for a, b in up + dn[::-1]], "#000", 'opacity=".3"')
+    out += poly(up + dn[::-1], "#efe6cf") + poly(spine[12:] + dn[::-1], "#cbbd9b")
+    out += "".join(line([spine[12 + i], up[min(len(up) - 1, i + 3)]], .6, SOFT, .6) + line([spine[12 + i], dn[min(len(dn) - 1, i + 3)]], .6, SOFT, .7) for i in range(1, 24, 2))
+    out += line(spine, 2.4, "#8a6a3e", shake=0)
+    pot = [(x - 26, y + 40), (x - 30, y + 12), (x - 17, y - 4), (x + 17, y - 4), (x + 30, y + 12), (x + 26, y + 40)]
+    out += f'<ellipse cx="{x+5}" cy="{y+42}" rx="38" ry="7" fill="#000" opacity=".4"/>' + shape(curve(pot + [pot[0]], 6), "#6e6a5e", 1.4) + hatch([(x + 6, y - 2), (x + 17, y - 2), (x + 30, y + 12), (x + 26, y + 38), (x + 8, y + 40)], 78, 3, op=.8)
+    return out + f'<ellipse cx="{x}" cy="{y-4}" rx="18" ry="5" fill="#8d8878" stroke="{INK}" stroke-width="1.4"/><ellipse cx="{x}" cy="{y-4}" rx="12" ry="3" fill="{INK}"/>' + line(spine[:12], 2.4, "#8a6a3e", shake=0)
+
+
+def roll():
+    """How the CI job works: Claude reads the diff and seals the specs that Playwright should run."""
+    global R
+    R = random.Random(7)
+    W, H = 1200, 372
     css = """
-.go{animation:up 9s ease-in-out -3.4s infinite}.lit{animation:lit 9s ease-in-out -3.4s infinite}
-.orb{animation:orb 9s ease-in-out -3.4s infinite}.ray{animation:ray 9s ease-in-out -3.4s infinite}
-@keyframes up{0%,24%{transform:none}32%,94%{transform:translateY(-12px)}to{transform:none}}
-@keyframes lit{0%,24%{opacity:0}30%,94%{opacity:1}to{opacity:0}}
-@keyframes orb{0%,8%{opacity:.35}22%,94%{opacity:1}to{opacity:.35}}
-@keyframes ray{0%,16%{opacity:0}26%,40%{opacity:.5}60%,to{opacity:0}}
-@media(prefers-reduced-motion:reduce){*{animation:none!important}.go{transform:translateY(-12px)}.ray{opacity:.3}}
+.seal{transform-box:fill-box;transform-origin:50% 50%;animation:seal 10s infinite}
+@keyframes seal{0%,16%{transform:scale(2.1) rotate(-14deg);opacity:0;animation-timing-function:cubic-bezier(.6,0,.9,.5)}20%{transform:scale(.94);opacity:1}22%,95%{transform:none;opacity:1}to{transform:none;opacity:0}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
 """
-    o = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" role="img" aria-label="Claude reads a diff and picks three of ten end-to-end specs"><style>{css}</style>']
-    o.append('<defs><radialGradient id="g"><stop stop-color="#ffe09a" stop-opacity=".9"/><stop offset="1" stop-color="#ffe09a" stop-opacity="0"/></radialGradient><linearGradient id="r"><stop stop-color="#ffe09a" stop-opacity=".7"/><stop offset="1" stop-color="#ffe09a" stop-opacity="0"/></linearGradient></defs>')
-    o.append(rect(0, 0, W, H, "#1b525c") + path("M0 268Q300 250 620 262T1200 256V330H0Z", "#123c45"))
-    # the scroll with the diff
-    o.append('<ellipse cx="160" cy="278" rx="112" ry="9" fill="#000" opacity=".25"/>')
-    o.append(rect(66, 62, 188, 206, "#f6e6bd") + rect(236, 62, 18, 206, "#dcc592"))
-    for y in (52, 260):
-        o.append(f'<rect x="52" y="{y}" width="216" height="20" rx="10" fill="#cfae72"/><rect x="52" y="{y}" width="216" height="8" rx="4" fill="#ecd39b"/><circle cx="52" cy="{y+10}" r="12" fill="#8a5a34"/><circle cx="268" cy="{y+10}" r="12" fill="#6e4528"/>')
-    o.append(text("refund.ts", 84, 104, 27, "#33241b"))
-    for i, (sign, w, c) in enumerate([(" ", 118, "#c9b382"), ("-", 96, "#c5303a"), ("+", 126, "#3f7d4d"), ("+", 84, "#3f7d4d"), (" ", 106, "#c9b382"), ("+", 112, "#3f7d4d")]):
-        y = 126 + i * 21
+    o = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" role="img" aria-label="Claude reads a diff and seals three of ten end-to-end specs"><style>{css}</style><defs>{defs()}</defs>']
+    a = o.append
+    a(f'<rect width="{W}" height="{H}" fill="url(#hide)"/><rect width="{W}" height="{H}" fill="url(#grain)"/><rect x="9" y="9" width="{W-18}" height="{H-18}" rx="3" fill="none" stroke="{GOLD_DEEP}" stroke-width="1.6" stroke-dasharray="8 6"/>')
+    a(f'<g transform="rotate(-1.2 170 186)">' + card(40, 38, 272, 292))
+    a(text("The change", 176, 78, 24, BLOOD, CAPS, "middle") + text("refund.ts", 176, 112, 34, INK, GOTH, "middle") + rule(72, 280, 130))
+    for i, (sign, w) in enumerate([(" ", 150), ("-", 128), ("+", 168), ("+", 116), (" ", 142), ("+", 154), (" ", 98)]):
+        y, x, c = 158 + i * 23, 98, {" ": SOFT, "-": BLOOD, "+": INK}[sign]
         if sign != " ":
-            o.append(text(sign, 82, y + 9, 24, c))
-        o.append(f'<rect x="100" y="{y}" width="{w}" height="7" rx="3.5" fill="{c}" opacity="{.75 if sign != " " else 1}"/>')
-    # the seer who reads it
-    o.append('<circle class="orb" cx="438" cy="142" r="92" fill="url(#g)"/><ellipse cx="392" cy="278" rx="70" ry="9" fill="#000" opacity=".25"/>')
-    o.append(path("M326 276Q338 176 362 124Q384 84 412 122Q438 178 452 276Z", "#b52f3a") + path("M396 276Q404 180 398 104Q408 108 414 124Q438 178 452 276Z", "#7e1f30"))
-    o.append(path("M356 138Q360 88 388 82Q420 86 420 138Q406 158 388 158Q368 156 356 138Z", "#c93b43") + path("M368 134Q370 104 390 102Q412 106 411 134Q402 150 390 150Q376 148 368 134Z", "#2a1720"))
-    o.append('<circle cx="385" cy="126" r="3.2" fill="#ffe09a"/><circle cx="401" cy="126" r="3.2" fill="#ffe09a"/>')
-    o.append(path("M344 176Q372 204 424 176L430 194Q380 224 338 196Z", "#d8a546") + path("M404 184Q428 180 436 166L446 176Q438 200 410 206Z", "#c93b43"))
-    o.append('<circle cx="444" cy="146" r="23" fill="#f3b64a"/><circle class="orb" cx="444" cy="146" r="23" fill="#ffe7a6"/><circle cx="437" cy="138" r="6" fill="#fff" opacity=".9"/>')
-    o.append(poly([(470, 138), (1160, 40), (1160, 250), (470, 154)], "url(#r)", 'class="ray"'))
-    # ten shields, three of them raised
+            a(text(sign, 74, y + 6, 26, c, CAPS))
+        while x < 98 + w:  # a line of script nobody has to read
+            k = R.uniform(14, 34)
+            a(line(curve([(x + j * 4, y + (-4 if j % 2 else 2) * R.uniform(.5, 1.1)) for j in range(int(k // 4) + 1)], 4), 1.5 if sign != " " else 1.1, c, 1 if sign != " " else .6, .2))
+            x += k + 7
+        if sign == "-":
+            a(line([(94, y - 1), (98 + w, y - 2)], 1.6, BLOOD))
+    a("</g>")
+    a(quill(372, 236) + text("Claude", 392, 312, 30, GOLD, GOTH, "middle") + text("reads the diff", 392, 336, 20, LIGHT, BOOK, "middle"))
+    a(card(478, 30, 684, 312))
+    a(text("End-to-end specs", 506, 66, 24, BLOOD, CAPS) + text("Playwright runs the sealed ones", 1134, 66, 22, "#4a3520", BOOK, "end"))
+    a(f'<path d="M506 78H1134" stroke="{SOFT}" stroke-width="1.2" opacity=".8"/>')
     for i, name in enumerate(SPECS):
-        x, y = 586 + (i % 5) * 132, 56 + (i // 5) * 128
-        on = name in CHOSEN
-        shape = f"M{x-34} {y}Q{x} {y+9} {x+34} {y}V{y+36}Q{x+30} {y+64} {x} {y+78}Q{x-30} {y+64} {x-34} {y+36}Z"
-        half = f"M{x} {y+4.5}Q{x+18} {y+4} {x+34} {y}V{y+36}Q{x+30} {y+64} {x} {y+78}Z"
-        base = path(shape, "#4b7f86", 'stroke="#6c9ba0" stroke-width="3"') + path(half, "#3a6a72")
+        x, y, on = 566 + (i % 5) * 127, 94 + (i // 5) * 121, name in CHOSEN
+        a(shield(x, y, i, on) + text(name, x, y + 99, 23, INK if on else "#7d6748", CAPS if on else BOOK, "middle"))
         if on:
-            lit = path(shape, "#c5303a", 'stroke="#ffd98a" stroke-width="4"') + path(half, "#93202f") + f'<path d="M{x-14} {y+36}l10 12 19-24" fill="none" stroke="#fff6de" stroke-width="6.5"/>'
-            o.append(f'<g class="go">{base}<g class="lit">{lit}</g></g>')
-        else:
-            o.append(base)
-        o.append(text(name, x, y + 101, 24, "#fff6de" if on else "#a9c8c8", anchor="middle"))
+            a(seal(x + 26, y + 56, i % 4))
     return "".join(o) + "</svg>"
 
 
-for name, svg in {"realm-day": hero(DAY), "realm-night": hero(NIGHT), "test-picker": selector()}.items():
-    out = ROOT / "assets" / f"{name}.svg"
-    out.write_text(svg)
-    print(out.name, f"{len(svg)/1024:.0f} KB")
+for name, svg in {"map-day": map_sheet(False), "map-night": map_sheet(True), "muster-roll": roll()}.items():
+    (ROOT / "assets" / f"{name}.svg").write_text(svg)
+    print(name, f"{len(svg)/1024:.0f} KB")

@@ -1,7 +1,7 @@
 <p>
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/realm-night.svg">
-  <img src="assets/realm-day.svg" width="100%" alt="Lukas Lewandowski, QA automation engineer in Switzerland. I test payments, build with Claude and make games. An illustrated fantasy land where each of my projects is a place: a ship, a raven tower, a gate, a castle under cannon fire and an encampment.">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/map-night.svg">
+  <img src="assets/map-day.svg" width="100%" alt="Lukas Lewandowski, QA automation engineer in Switzerland. I test payments, build with Claude and make games. An inked medieval map where each of my projects is a place: a ship at sea, a post tower, a town gate, a besieged castle and a war camp.">
 </picture>
 </p>
 
@@ -9,7 +9,7 @@ I've been testing software for more than ten years. Right now I automate end-to-
 
 ## Claude picks the tests
 
-<p><img src="assets/test-picker.svg" width="100%" alt="An example: the diff changes refund.ts, a hooded seer reads it, and three of ten test shields light up: checkout, refund and webhook."></p>
+<p><img src="assets/muster-roll.svg" width="100%" alt="An example: the diff changes refund.ts, Claude reads it and puts a wax seal on three of ten test shields: checkout, refund and webhook. Playwright runs the sealed ones."></p>
 
 Running every end-to-end test on every merge request takes too long. So I built a CI job where an agent, made with the Claude Agent SDK, reads the diff and picks the specs worth running. Playwright then runs them as usual. If a change touches nothing the tests cover, the agent picks none.
 
