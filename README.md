@@ -1,7 +1,9 @@
+<p>
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/realm-night.svg">
   <img src="assets/realm-day.svg" width="100%" alt="Lukas Lewandowski, QA automation engineer in Switzerland. I test payments, build with Claude and make games. An illustrated fantasy land where each of my projects is a place: a ship, a raven tower, a gate, a castle under cannon fire and an encampment.">
 </picture>
+</p>
 
 I've been testing software for more than ten years. Right now I automate end-to-end tests for payment systems at Wallee, mostly with Playwright, TypeScript and GitLab CI. After work I build my own apps and games with Claude Code.
 
@@ -48,12 +50,12 @@ I built it at work, so the code is private.
 
 ## What I work with
 
-| | |
-|---|---|
-| **Testing** | Playwright, Cypress, TypeScript, Cucumber, Pact, WireMock, Postman, k6 |
-| **Pipelines** | GitLab CI, GitHub Actions, Docker, Coolify, n8n |
-| **AI** | Claude Code, Claude Agent SDK, MCP, local LLMs |
-| **Apps and games** | SvelteKit, PostgreSQL, Three.js, Rapier |
+<table>
+  <tr><td><b>Testing</b></td><td>Playwright, Cypress, TypeScript, Cucumber, Pact, WireMock, Postman, k6</td></tr>
+  <tr><td><b>Pipelines</b></td><td>GitLab CI, GitHub Actions, Docker, Coolify, n8n</td></tr>
+  <tr><td><b>AI</b></td><td>Claude Code, Claude Agent SDK, MCP, local LLMs</td></tr>
+  <tr><td><b>Apps and games</b></td><td>SvelteKit, PostgreSQL, Three.js, Rapier</td></tr>
+</table>
 
 I also like fantasy books, PC games and medieval castles, which explains most of the above. My degree is in hydrogeology, which doesn't.
 
