@@ -1,0 +1,60 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/realm-night.svg">
+  <img src="assets/realm-day.svg" width="100%" alt="Lukas Lewandowski, QA automation engineer in Switzerland. I test payments, build with Claude and make games. An illustrated fantasy land where each of my projects is a place: a ship, a raven tower, a gate, a castle under cannon fire and an encampment.">
+</picture>
+
+I've been testing software for more than ten years. Right now I automate end-to-end tests for payment systems at Wallee, mostly with Playwright, TypeScript and GitLab CI. After work I build my own apps and games with Claude Code.
+
+## Claude picks the tests
+
+<p><img src="assets/test-picker.svg" width="100%" alt="An example: the diff changes refund.ts, a hooded seer reads it, and three of ten test shields light up: checkout, refund and webhook."></p>
+
+Running every end-to-end test on every merge request takes too long. So I built a CI job where an agent, made with the Claude Agent SDK, reads the diff and picks the specs worth running. Playwright then runs them as usual. If a change touches nothing the tests cover, the agent picks none.
+
+I built it at work, so the code is private.
+
+## Things I'm building
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="https://lukaslewandowski.github.io/agentholm/"><img src="assets/agentholm.jpg" width="100%" alt="Seven heroes around a campfire at dusk"></a>
+      <h3>Agentholm <kbd>in progress</kbd></h3>
+      <p>A dark-fantasy RPG for working with Claude Code. Send agents on quests in your own repositories, review their diffs and level up for finished work.</p>
+      <p><a href="https://lukaslewandowski.github.io/agentholm/">Watch the video</a> or <a href="https://github.com/LukasLewandowski/agentholm">read the code</a></p>
+    </td>
+    <td width="50%" valign="top">
+      <a href="https://cannon-castle-crusher.online"><img src="assets/cannon-castle-crusher.jpg" width="100%" alt="A brick castle collapsing at night under cannon fire"></a>
+      <h3>Cannon Castle Crusher</h3>
+      <p>A 3D physics game: knock the king and his guards off their castle with a cannon. It has 45 real castles, all generated in code with Three.js and Rapier.</p>
+      <p><a href="https://cannon-castle-crusher.online">Play in the browser</a></p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="https://devmail.space"><img src="assets/devmail.jpg" width="100%" alt="The DevMail inbox with test messages"></a>
+      <h3>DevMail</h3>
+      <p>Test inboxes for developers and QA. Catch the emails your app sends, read them in the browser or fetch them in a test through the API.</p>
+      <p><a href="https://devmail.space">Open DevMail</a> or <a href="https://github.com/LukasLewandowski/devmail-plugins">get the Claude Code plugin</a></p>
+    </td>
+    <td width="50%" valign="top">
+      <a href="https://travelmemory.world"><img src="assets/travel-memory.jpg" width="100%" alt="A dotted world map with pins for visited places and the wishlist"></a>
+      <h3>Travel Memory <kbd>in progress</kbd></h3>
+      <p>A map of everywhere you've been and everywhere you want to go, with a 3D globe. You can use it without an account.</p>
+      <p><a href="https://travelmemory.world">Start your map</a></p>
+    </td>
+  </tr>
+</table>
+
+## What I work with
+
+| | |
+|---|---|
+| **Testing** | Playwright, Cypress, TypeScript, Cucumber, Pact, WireMock, Postman, k6 |
+| **Pipelines** | GitLab CI, GitHub Actions, Docker, Coolify, n8n |
+| **AI** | Claude Code, Claude Agent SDK, MCP, local LLMs |
+| **Apps and games** | SvelteKit, PostgreSQL, Three.js, Rapier |
+
+I also like fantasy books, PC games and medieval castles, which explains most of the above. My degree is in hydrogeology, which doesn't.
+
+Find me on [LinkedIn](https://www.linkedin.com/in/lukasz-lewandowski-in/).

@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Strona startowa GitHub</title>
+<meta name="claude:search" content="Preview of a GitHub profile README for Lukas Lewandowski, a QA automation engineer. An illustrated fantasy panorama names the projects Agentholm, Cannon Castle Crusher, DevMail and Travel Memory, followed by a drawing of Claude picking end-to-end tests. Buttons switch between GitHub's light and dark look, sunset and night.">
+<style>
+:root{color-scheme:light;--bg:#fff;--ink:#1f2328;--soft:#59636e;--line:#d1d9e0;--link:#0969da;--bar:#f6f8fa;--on:#1f2328;--onink:#fff}
+:root[data-gh=dark]{color-scheme:dark;--bg:#0d1117;--ink:#f0f6fc;--soft:#9198a1;--line:#3d444d;--link:#4493f8;--bar:#151b23;--on:#f0f6fc;--onink:#0d1117}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif;overflow-x:clip}
+header{background:var(--bar);border-bottom:1px solid var(--line)}
+header div{max-width:896px;margin:auto;padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
+header p{margin:0;color:var(--soft);font-size:14px}
+header span{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+button{font:inherit;font-size:14px;min-height:44px;padding:0 16px;border:0;background:none;color:inherit;cursor:pointer}
+button[aria-pressed=true]{background:var(--on);color:var(--onink)}
+button:focus-visible,a:focus-visible{outline:2px solid var(--link);outline-offset:-2px}
+main{max-width:896px;margin:24px auto 64px;padding:0 16px}
+article{border:1px solid var(--line);border-radius:6px;padding:24px}
+.file{margin:0 0 16px;font-size:13px;color:var(--soft)}
+article p{margin:0 0 16px}article a{color:var(--link);text-underline-offset:.2em}
+h2{margin:24px 0 16px;padding-bottom:.3em;font-size:1.5em;line-height:1.25;border-bottom:1px solid var(--line)}
+h3{margin:16px 0 8px;font-size:1.25em;line-height:1.25}
+kbd{display:inline-block;padding:4px 5px;font:11px/10px ui-monospace,SFMono-Regular,Menlo,monospace;vertical-align:middle;background:var(--bar);border:1px solid var(--line);border-radius:6px;box-shadow:inset 0 -1px 0 var(--line)}
+img{max-width:100%;display:block}
+.night,:root[data-gh=dark] .day{display:none}:root[data-gh=dark] .night{display:block}
+table{border-collapse:collapse;margin:0 0 16px;width:100%}td{border:1px solid var(--line);padding:6px 13px}td>a>img{margin-top:7px}
+.tools{width:auto}.tools td:first-child{white-space:nowrap}
+@media(max-width:600px){article{padding:16px}td{padding:6px 9px}}
+</style></head><body>
+<header><div><p>Podgląd README na profilu GitHub</p><span><button id="light" type="button">Jasny motyw</button><button id="dark" type="button">Ciemny motyw</button></span></div></header>
+<main><article lang="en"><p class="file">LukasLewandowski / README.md</p>
+{{README}}
+</article></main>
+<script>
+{
+const root=document.documentElement,ids=['light','dark'],mq=matchMedia('(prefers-color-scheme: dark)');
+let picked=null;
+const show=()=>{const t=picked||root.dataset.theme||(mq.matches?'dark':'light');root.dataset.gh=t;ids.forEach(i=>document.getElementById(i).setAttribute('aria-pressed',i===t))};
+ids.forEach(i=>document.getElementById(i).addEventListener('click',()=>{picked=i;show()}));
+mq.addEventListener('change',show);
+const themeWatch=new MutationObserver(show);themeWatch.observe(root,{attributes:true,attributeFilter:['data-theme']});
+show();
+}
+</script></body></html>
