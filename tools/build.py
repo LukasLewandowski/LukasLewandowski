@@ -291,6 +291,29 @@ def cog(x, y, s):
     return out
 
 
+def rally_car(x, y, s, tilt=-7):
+    """A rally car as a wheelwright would build it, with a man-at-arms at the wheel."""
+    k, z = math.cos(math.radians(tilt)), math.sin(math.radians(tilt))
+    p = lambda a, b: (x + (a * k - b * z) * s, y + (a * z + b * k) * s)
+    out = poly([p(-56, 2), p(-30, 6), p(40, 6), p(60, 2), p(30, -3), p(-40, -3)], INK, 'opacity=".28"')
+    body = [p(-50, -10), p(-52, -28), p(-46, -32), p(-36, -52), p(6, -52), p(20, -33), p(47, -28), p(52, -20), p(51, -10)]
+    out += shape(body, "#e6dab8", 1.5)
+    out += poly([p(-50, -10), p(-52, -28), p(-46, -32), p(-24, -32), p(-10, -10)], LAPIS) + poly([p(-10, -10), p(-24, -32), p(-16, -32), p(-2, -10)], BLOOD)
+    out += hatch([p(-50, -10), p(-51, -18), p(51, -17), p(51, -10)], tilt, 2.4, .7)
+    out += shape([p(-40, -33), p(-32, -48), p(-17, -48), p(-17, -33)], LEATHER_DEEP, 1) + shape([p(-12, -33), p(-12, -48), p(4, -48), p(14, -33)], "#c9bd98", 1)
+    out += shape([p(-5, -33), p(-5, -40), p(2, -40), p(2, -33)], "#d9b38c", .8) + shape([p(-9, -39), p(-5, -41), p(-4, -45), p(1, -45), p(2, -41), p(6, -39)], "#9aa09a", .9)
+    out += line([p(-36, -52), p(6, -52), p(20, -33), p(47, -28)], 1.8) + line([p(-52, -29), p(-60, -33)], 1.6)
+    out += "".join(shape([p(a, -10), p(a + 2, -20), p(a + 8, -25), p(a + 18, -25), p(a + 24, -20), p(a + 26, -10)], LEATHER_DEEP, 1) for a in (-46, 19))
+    out += shape([p(46, -27), p(52, -26), p(53, -20), p(48, -20)], GOLD, 1)
+    out += f'<g transform="rotate({tilt} {n1(p(8, -15)[0])} {n1(p(8, -15)[1])})">' + text("84", *p(8, -15), 17 * s, INK, CAPS, "middle") + "</g>"
+    for a in (-33, 32):
+        c, r = p(a, -8), 11 * s
+        ring = lambda q: [(c[0] + q * math.cos(i * math.pi / 9), c[1] + q * math.sin(i * math.pi / 9)) for i in range(18)]
+        out += '<g class="wheel">' + shape(ring(r), WOOD_D, 1.4) + poly(ring(r * .7), "#dcc792")
+        out += "".join(line([c, q], 1.3, shake=0) for q in ring(r * .72)[::3]) + poly(ring(r * .24), INK) + "</g>"
+    return out + line([p(-46, -32), p(-52, -66)], 1.1) + f'<g transform="translate({n1(2*p(-52, -66)[0])} 0) scale(-1 1)">' + pennon(*p(-52, -66), s * .8, BLOOD) + "</g>"
+
+
 GUN = math.radians(-38)
 
 
@@ -350,7 +373,7 @@ def rule(x0, x1, y, col=SOFT):
 
 
 def arms(x, y, w, h):
-    """Four quarters, one for each project."""
+    """Four quarters and a wheel in the middle, one for each project."""
     d = f"M{x} {y}H{x+w}V{y+h*.5}Q{x+w*.98} {y+h*.82} {x+w/2} {y+h}Q{x+w*.02} {y+h*.82} {x} {y+h*.5}Z"
     mx, my = x + w / 2, y + h * .46
     out = f'<path d="{d}" transform="translate(2 4)" fill="{LEATHER_DEEP}" opacity=".45"/><clipPath id="arms"><path d="{d}"/></clipPath><g clip-path="url(#arms)">'
@@ -368,6 +391,9 @@ def arms(x, y, w, h):
     cx, cy = x + w * .72, y + h * .72
     out += f'<path d="M{cx-15} {cy-2}Q{cx} {cy+3} {cx+16} {cy-4}Q{cx+12} {cy+9} {cx+7} {cy+9}H{cx-8}Q{cx-13} {cy+7} {cx-15} {cy-2}Z" fill="{LIGHT}"/><path d="M{cx-1} {cy-1}V{cy-27}" stroke="{LIGHT}" stroke-width="2"/><path d="M{cx-11} {cy-24}H{cx+10}Q{cx+14} {cy-15} {cx+10} {cy-6}H{cx-11}Q{cx-7} {cy-15} {cx-11} {cy-24}Z" fill="{LIGHT}"/>'
     out += f'<path d="M{mx} {y}V{y+h}M{x} {my}H{x+w}" stroke="{INK}" stroke-width="1.6"/><path d="M{mx} {y}H{x+w}V{y+h}H{mx}Z" fill="{INK}" opacity=".1"/></g>'
+    # wheel
+    out += f'<circle cx="{mx}" cy="{my}" r="12" fill="{LIGHT}" stroke="{INK}" stroke-width="1.6"/><circle cx="{mx}" cy="{my}" r="7.6" fill="none" stroke="{INK}" stroke-width="2.4"/>'
+    out += "".join(f'<path d="M{mx} {my}l{n1(7*math.cos(i*math.pi/3))} {n1(7*math.sin(i*math.pi/3))}" stroke="{INK}" stroke-width="1.4"/>' for i in range(6)) + f'<circle cx="{mx}" cy="{my}" r="2.2" fill="{BLOOD}"/>'
     return out + f'<path d="{d}" fill="none" stroke="{INK}" stroke-width="4"/><path d="{d}" fill="none" stroke="{GOLD}" stroke-width="1.6"/>'
 
 
@@ -399,10 +425,14 @@ CSS = """
 .pf{transform-box:fill-box;transform-origin:0 80%;animation:pf 9s ease-out infinite}
 .hit{transform-box:fill-box;transform-origin:50% 70%;animation:hit 9s ease-out infinite}
 .bird{animation:bird 16s linear infinite}
+.wheel{transform-box:fill-box;transform-origin:50% 50%;animation:wheel .9s linear infinite}
+.dust{transform-box:fill-box;transform-origin:100% 80%;animation:dust 1.8s ease-out infinite}
 @keyframes wave{from{transform:skewY(-4deg)}to{transform:skewY(5deg) scaleX(.92)}}
 @keyframes ship{from{transform:rotate(-.9deg)}to{transform:rotate(1.1deg) translateY(-2px)}}
 @keyframes rip{from{transform:translateX(-4px)}to{transform:translateX(5px)}}
 @keyframes fl{from{transform:scale(1,.93)}to{transform:scale(.93,1.08) skewX(3deg)}}
+@keyframes wheel{to{transform:rotate(360deg)}}
+@keyframes dust{from{transform:scale(.4);opacity:.95}to{transform:translate(-16px,-5px) scale(1.15);opacity:0}}
 @keyframes gl{from{opacity:.72}to{opacity:1}}
 @keyframes sm{0%{transform:scale(.5);opacity:0}20%{opacity:.5}to{transform:translate(12px,-34px) scale(1.5);opacity:0}}
 @keyframes bird{from{transform:translate(-120px,30px)}to{transform:translate(90px,-26px)}}
@@ -505,6 +535,12 @@ def map_sheet(night):
         x, s = R.gauss(988, 21), R.uniform(3, 7)
         y = 394 - max(0, 15 - abs(x - 988) * .5) * R.random()
         a(shape([(x, y), (x + s, y - s * .3), (x + s * 1.1, y - s), (x + s * .2, y - s * .9)], R.choice([BRICK, BRICK_D, "#c98d6c"]), .7))
+    # --- Polandia Rally: the stage runs into the forest ---
+    hand = R.getstate()  # the rest of the map keeps its strokes
+    a(road([(660, 622), (740, 634), (850, 618), (930, 588), (1010, 572), (1080, 560), (1130, 540)], 12))
+    a('<g class="dust">' + puff(906, 580, "", .62, 3) + '</g><g class="dust" style="animation-delay:-.9s">' + puff(918, 576, "", .5, 4) + "</g>")
+    a(rally_car(986, 577, .92))
+    R.setstate(hand)
     # --- woods in front ---
     a(wood(1060, 1180, 486, 632, 68, spruce, 1.05) + wood(842, 940, 424, 446, 15, oak, .85) + wood(690, 770, 578, 606, 14, oak, 1.05) + wood(452, 540, 470, 484, 10, oak, .8) + wood(300, 336, 520, 552, 7, oak, .85, lambda x, y: x < 300))
     # --- the sealed men march out ---
@@ -541,10 +577,11 @@ def map_sheet(night):
         a(f'<rect width="{W}" height="{H}" fill="url(#dark)"/>')
         a('<g class="gl"><circle cx="466" cy="550" r="150" fill="url(#fire)" opacity=".75"/><circle cx="604" cy="396" r="46" fill="url(#fire)" opacity=".6"/><circle cx="988" cy="372" r="44" fill="url(#fire)" opacity=".5"/></g>')
         a("".join(f'<circle cx="{n1(x)}" cy="{n1(y-h/2)}" r="{h*.95:.1f}" fill="url(#fire)" opacity=".7"/><path d="M{n1(x-1.9)} {n1(y)}v{-h+2}q1.9 -3 3.8 0v{h-2}z" fill="#ffd27a"/>' for x, y, h in lit))
+        a('<circle class="gl" cx="1036" cy="548" r="30" fill="url(#fire)"/>')
     a(fire + birds)
     # --- the interface ---
     a(banner(136, 440, "Travel map", "Travel Memory") + banner(394, 380, "Test inboxes", "DevMail") + banner(604, 208, "Agent in CI", "Claude picks the tests"))
-    a(banner(1022, 424, "Siege game", "Cannon Castle Crusher") + banner(446, 578, "RPG for Claude Code", "Agentholm"))
+    a(banner(1022, 424, "Siege game", "Cannon Castle Crusher") + banner(446, 578, "RPG for Claude Code", "Agentholm") + banner(906, 586, "Rally game", "Polandia Rally"))
     a(card(34, 34, 684, 158) + arms(60, 54, 96, 118))
     x0 = 182
     a(text("Lukas Lewandowski", x0, 103, 64, INK, GOTH) + rule(x0 + 2, 690, 122))

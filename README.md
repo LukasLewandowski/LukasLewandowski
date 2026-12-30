@@ -1,7 +1,7 @@
 <p>
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/map-night.svg">
-  <img src="assets/map-day.svg" width="100%" alt="Lukas Lewandowski, QA automation engineer in Switzerland. I test payments, build with Claude and make games. An inked medieval map where each of my projects is a place: a ship at sea, a post tower, a town gate, a besieged castle and a war camp.">
+  <img src="assets/map-day.svg" width="100%" alt="Lukas Lewandowski, QA automation engineer in Switzerland. I test payments, build with Claude and make games. An inked medieval map where each of my projects is a place: a ship at sea, a post tower, a town gate, a besieged castle, a war camp and a wooden rally car on a forest road.">
 </picture>
 </p>
 
@@ -44,6 +44,14 @@ I built it at work, so the code is private.
       <h3>Travel Memory <kbd>in progress</kbd></h3>
       <p>A map of everywhere you've been and everywhere you want to go, with a 3D globe. You can use it without an account.</p>
       <p><a href="https://travelmemory.world">Start your map</a></p>
+    </td>
+  </tr>
+  <tr>
+    <td colspan="2" valign="top">
+      <a href="https://polandia-rally.devqa.space"><img src="assets/polandia-rally.jpg" width="100%" alt="A rally car with the number 84 on a muddy forest road in autumn"></a>
+      <h3>Polandia Rally</h3>
+      <p>A rally in the browser, drawn with WebGPU: seven stages on tarmac, gravel, mud and snow, and four cars. It's my modified version of <a href="https://github.com/matthewthedude/rallybench">RallyBench</a> by Matthew Abides, who made the original game, its first stage and its first car. I added six stages and a championship.</p>
+      <p><a href="https://polandia-rally.devqa.space">Play in the browser</a> or <a href="https://github.com/LukasLewandowski/polandia-rally">read the code</a></p>
     </td>
   </tr>
 </table>
