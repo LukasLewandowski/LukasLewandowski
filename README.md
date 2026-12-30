@@ -59,4 +59,4 @@ I built it at work, so the code is private.
 
 I also like fantasy books, PC games and medieval castles, which explains most of the above. My degree is in hydrogeology, which doesn't.
 
-Find me on [LinkedIn](https://www.linkedin.com/in/lukasz-lewandowski-in/).
+Find me on [X](https://x.com/lukaslewandev) and [LinkedIn](https://www.linkedin.com/in/lukasz-lewandowski-in/).
