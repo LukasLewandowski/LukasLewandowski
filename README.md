@@ -48,7 +48,7 @@ I built it at work, so the code is private.
   </tr>
   <tr>
     <td colspan="2" valign="top">
-      <a href="https://polandia-rally.devqa.space"><img src="assets/polandia-rally.jpg" width="100%" alt="A rally car with the number 84 on a muddy forest road in autumn"></a>
+      <a href="https://polandia-rally.devqa.space"><img src="assets/polandia-rally.jpg" width="100%" alt="A blue and yellow rally car with the number 1 throws up water on a muddy forest road in autumn"></a>
       <h3>Polandia Rally</h3>
       <p>A rally in the browser, drawn with WebGPU: seven stages on tarmac, gravel, mud and snow, and four cars. It's my modified version of <a href="https://github.com/matthewthedude/rallybench">RallyBench</a> by Matthew Abides, who made the original game, its first stage and its first car. I added six stages and a championship.</p>
       <p><a href="https://polandia-rally.devqa.space">Play in the browser</a> or <a href="https://github.com/LukasLewandowski/polandia-rally">read the code</a></p>
