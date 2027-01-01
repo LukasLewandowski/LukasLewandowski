@@ -50,7 +50,15 @@ I built it at work, so the code is private.
     <td colspan="2" valign="top">
       <a href="https://polandia-rally.devqa.space"><img src="assets/polandia-rally.jpg" width="100%" alt="A blue and yellow rally car with the number 1 throws up water on a muddy forest road in autumn"></a>
       <h3>Polandia Rally</h3>
-      <p>A rally in the browser, drawn with WebGPU: nine stages on tarmac, gravel, mud and snow, and four cars. It's my modified version of <a href="https://github.com/matthewthedude/rallybench">RallyBench</a> by Matthew Abides, who made the original game, its first stage and its first car. I added six new stages, dry and winter versions of the first one, and a championship.</p>
+      <p>A rally in the browser, drawn with WebGPU: nine stages on tarmac, gravel, mud and snow, and four cars. It's my modified version of <a href="https://github.com/matthewthedude/rallybench">RallyBench</a> by Matthew Abides, who made the original game, its first stage and its first car. What I've changed so far:</p>
+      <ul>
+        <li><b>Stages and cars:</b> six new stages, the first one also dry and in winter, three more cars and a championship</li>
+        <li><b>Driving:</b> more grip on tarmac, gravel and snow, and a handbrake that turns the car in a bend</li>
+        <li><b>In the cabin:</b> a camera through the driver's eyes, and a co-driver who calls a hairpin only when it is one</li>
+        <li><b>Sound:</b> exhaust backfires that crack like shots, and tyres on gravel and snow</li>
+        <li><b>Best times:</b> a world table for every stage and car</li>
+        <li><b>Look and language:</b> English and Polish, a new logo and typefaces, and Polish plates, crew names and stickers on the cars</li>
+      </ul>
       <p><a href="https://polandia-rally.devqa.space">Play in the browser</a> or <a href="https://github.com/LukasLewandowski/polandia-rally">read the code</a></p>
     </td>
   </tr>
