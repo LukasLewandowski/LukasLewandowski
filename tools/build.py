@@ -297,19 +297,22 @@ def rally_car(x, y, s, tilt=-7):
     p = lambda a, b: (x + (a * k - b * z) * s, y + (a * z + b * k) * s)
     out = poly([p(-56, 2), p(-30, 6), p(40, 6), p(60, 2), p(30, -3), p(-40, -3)], INK, 'opacity=".28"')
     body = [p(-50, -10), p(-52, -28), p(-46, -32), p(-36, -52), p(6, -52), p(20, -33), p(47, -28), p(52, -20), p(51, -10)]
-    out += shape(body, "#e6dab8", 1.5)
-    out += poly([p(-50, -10), p(-52, -28), p(-46, -32), p(-24, -32), p(-10, -10)], LAPIS) + poly([p(-10, -10), p(-24, -32), p(-16, -32), p(-2, -10)], BLOOD)
+    # the wing and the flashes take no random stroke, so the rest of the map keeps its lines
+    pen = f'stroke="{INK}" stroke-width="1.2" stroke-linejoin="round"'
+    out += poly([p(-43, -50), p(-45, -60), p(-41, -60), p(-38, -50)], GOLD, pen) + poly([p(-62, -66), p(-28, -63), p(-28, -58), p(-62, -59)], GOLD, pen)
+    out += shape(body, "#4167ab", 1.5)
+    out += poly([p(-51, -20), p(-52, -28), p(-46, -32), p(-30, -32), p(-22, -17)], GOLD) + poly([p(20, -33), p(47, -28), p(48, -24), p(22, -28)], GOLD)
     out += hatch([p(-50, -10), p(-51, -18), p(51, -17), p(51, -10)], tilt, 2.4, .7)
     out += shape([p(-40, -33), p(-32, -48), p(-17, -48), p(-17, -33)], LEATHER_DEEP, 1) + shape([p(-12, -33), p(-12, -48), p(4, -48), p(14, -33)], "#c9bd98", 1)
     out += shape([p(-5, -33), p(-5, -40), p(2, -40), p(2, -33)], "#d9b38c", .8) + shape([p(-9, -39), p(-5, -41), p(-4, -45), p(1, -45), p(2, -41), p(6, -39)], "#9aa09a", .9)
     out += line([p(-36, -52), p(6, -52), p(20, -33), p(47, -28)], 1.8) + line([p(-52, -29), p(-60, -33)], 1.6)
     out += "".join(shape([p(a, -10), p(a + 2, -20), p(a + 8, -25), p(a + 18, -25), p(a + 24, -20), p(a + 26, -10)], LEATHER_DEEP, 1) for a in (-46, 19))
     out += shape([p(46, -27), p(52, -26), p(53, -20), p(48, -20)], GOLD, 1)
-    out += f'<g transform="rotate({tilt} {n1(p(8, -15)[0])} {n1(p(8, -15)[1])})">' + text("84", *p(8, -15), 17 * s, INK, CAPS, "middle") + "</g>"
+    out += f'<g transform="rotate({tilt} {n1(p(8, -15)[0])} {n1(p(8, -15)[1])})">' + poly([p(-3, -30), p(14, -30), p(14, -12), p(-3, -12)], LIGHT, pen) + text("1", *p(5.5, -15), 19 * s, INK, CAPS, "middle") + "</g>"
     for a in (-33, 32):
         c, r = p(a, -8), 11 * s
         ring = lambda q: [(c[0] + q * math.cos(i * math.pi / 9), c[1] + q * math.sin(i * math.pi / 9)) for i in range(18)]
-        out += '<g class="wheel">' + shape(ring(r), WOOD_D, 1.4) + poly(ring(r * .7), "#dcc792")
+        out += '<g class="wheel">' + shape(ring(r), WOOD_D, 1.4) + poly(ring(r * .7), GOLD)
         out += "".join(line([c, q], 1.3, shake=0) for q in ring(r * .72)[::3]) + poly(ring(r * .24), INK) + "</g>"
     return out + line([p(-46, -32), p(-52, -66)], 1.1) + f'<g transform="translate({n1(2*p(-52, -66)[0])} 0) scale(-1 1)">' + pennon(*p(-52, -66), s * .8, BLOOD) + "</g>"
 
